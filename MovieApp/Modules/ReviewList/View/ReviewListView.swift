@@ -34,7 +34,8 @@ struct ReviewListView: View {
         ReviewListView(
             presenter: ReviewListPresenter(
                 movieID: 76341,
-                interactor: PreviewReviewListInteractor()
+                interactor: PreviewReviewListInteractor(),
+                router: PreviewReviewListRouter()
             )
         )
     }

@@ -169,6 +169,8 @@ actor MockMovieCache: MovieCache {
     func savedVideos() -> [[Video]] {
         videoSaves
     }
+
+    func evictExpired(before date: Date) async throws {}
 }
 
 actor MockInteractor: GenreListInteractorProtocol {
@@ -302,5 +304,19 @@ actor MockReviewListInteractor: ReviewListInteractorProtocol {
 
     func callCount() -> Int {
         count
+    }
+}
+
+
+@MainActor
+final class SpyReviewListRouter: ReviewListRouterProtocol {}
+
+
+@MainActor
+final class SpyTrailerPlayerRouter: TrailerPlayerRouterProtocol {
+    private(set) var openedURLs: [URL] = []
+
+    func openYouTube(_ url: URL) {
+        openedURLs.append(url)
     }
 }

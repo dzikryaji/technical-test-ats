@@ -40,6 +40,8 @@ final class AppDependencies {
         do {
             let container = try Self.makeContainer(inMemory: isTesting)
             let cache = SwiftDataMovieCache(modelContainer: container)
+            let evictionDate = Date.now.addingTimeInterval(-30 * 24 * 60 * 60)
+            Task { try? await cache.evictExpired(before: evictionDate) }
 
             if isUITestingOffline {
                 Self.seedOfflineCache(in: container)

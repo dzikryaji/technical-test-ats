@@ -242,4 +242,50 @@ actor SwiftDataMovieCache: MovieCache {
         }
         try modelContext.save()
     }
+
+    func evictExpired(before date: Date) async throws {
+        try evictGenres(before: date)
+        try evictMovies(before: date)
+        try evictPageRecords(before: date)
+        try evictMovieDetails(before: date)
+        try evictReviews(before: date)
+        try evictReviewPageRecords(before: date)
+        try evictVideoLists(before: date)
+        try modelContext.save()
+    }
+
+    private func evictGenres(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedGenre>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictMovies(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedMovie>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictPageRecords(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedPageRecord>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictMovieDetails(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedMovieDetail>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictReviews(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedReview>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictReviewPageRecords(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedReviewPageRecord>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
+
+    private func evictVideoLists(before date: Date) throws {
+        let descriptor = FetchDescriptor<CachedVideoList>(predicate: #Predicate { $0.fetchedAt < date })
+        for row in try modelContext.fetch(descriptor) { modelContext.delete(row) }
+    }
 }

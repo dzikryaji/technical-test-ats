@@ -24,7 +24,7 @@ struct ReviewListPresenterTests {
         let interactor = MockReviewListInteractor(results: [
             .success(Page(items: [first], page: 1, totalPages: 2, isFromCache: false)),
         ])
-        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
 
         await presenter.loadIfNeeded()
         await presenter.loadIfNeeded()
@@ -45,7 +45,7 @@ struct ReviewListPresenterTests {
             .success(Page(items: [first], page: 1, totalPages: 2, isFromCache: false)),
             .success(Page(items: [second], page: 2, totalPages: 2, isFromCache: false)),
         ])
-        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
 
         await presenter.loadIfNeeded()
         await presenter.loadNextPageIfNeeded()
@@ -66,7 +66,7 @@ struct ReviewListPresenterTests {
         let interactor = MockReviewListInteractor(results: [
             .success(Page(items: [], page: 1, totalPages: 0, isFromCache: false)),
         ])
-        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
 
         await presenter.loadIfNeeded()
 
@@ -80,7 +80,7 @@ struct ReviewListPresenterTests {
             .failure(NetworkError.serverError),
             .success(Page(items: [second], page: 2, totalPages: 2, isFromCache: false)),
         ])
-        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
 
         await presenter.loadIfNeeded()
         await presenter.loadNextPageIfNeeded()
@@ -108,7 +108,7 @@ struct ReviewListPresenterTests {
         let interactor = MockReviewListInteractor(results: [
             .failure(NetworkError.notConnected),
         ])
-        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
 
         await presenter.loadIfNeeded()
 
@@ -117,5 +117,29 @@ struct ReviewListPresenterTests {
                 message: "No internet connection. Check your connection and try again."
             )
         )
+    }
+
+    @Test
+    func cachedReviewsShowOfflineFlag() async {
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 1, isFromCache: true)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
+
+        await presenter.loadIfNeeded()
+
+        #expect(presenter.state == .content(reviews: [first], footer: .end, isFromCache: true))
+    }
+
+    @Test
+    func cancellationKeepsIdleState() async {
+        let interactor = MockReviewListInteractor(results: [
+            .failure(CancellationError()),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
+
+        await presenter.loadIfNeeded()
+
+        #expect(presenter.state == .idle)
     }
 }

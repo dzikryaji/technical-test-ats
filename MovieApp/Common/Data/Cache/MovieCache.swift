@@ -24,4 +24,5 @@ protocol MovieCache: Sendable {
     ) async throws
     func videos(movieID: Int) async throws -> CachedVideos?
     func saveVideos(_ videos: [Video], movieID: Int, fetchedAt: Date) async throws
+    func evictExpired(before date: Date) async throws
 }

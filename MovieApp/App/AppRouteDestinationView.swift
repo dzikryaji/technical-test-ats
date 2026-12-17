@@ -35,7 +35,7 @@ struct AppRouteDestinationView: View {
             }
         case let .reviews(movieID):
             if let repository = dependencies.repository {
-                ReviewListBuilder.build(repository: repository, movieID: movieID)
+                ReviewListBuilder.build(repository: repository, navigator: dependencies.navigator, movieID: movieID)
             } else {
                 ErrorStateView(
                     title: "Configuration required",

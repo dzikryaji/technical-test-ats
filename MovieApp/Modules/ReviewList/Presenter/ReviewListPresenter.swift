@@ -7,14 +7,16 @@ final class ReviewListPresenter {
     let movieID: Int
 
     private let interactor: ReviewListInteractorProtocol
+    private let router: ReviewListRouterProtocol
     private var tracker = PaginationTracker<Review>()
     private(set) var state: ReviewListViewState = .idle
     private var hasLoaded = false
     private var isFromCache = false
 
-    init(movieID: Int, interactor: ReviewListInteractorProtocol) {
+    init(movieID: Int, interactor: ReviewListInteractorProtocol, router: ReviewListRouterProtocol) {
         self.movieID = movieID
         self.interactor = interactor
+        self.router = router
     }
 
     func loadIfNeeded() async {

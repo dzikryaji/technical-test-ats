@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @State private var dependencies: AppDependencies
+    @Environment(\.openURL) private var openURL
 
     @MainActor
     init() {
@@ -17,7 +18,9 @@ struct RootView: View {
                 }
         }
         .sheet(item: $navigator.trailer) { item in
-            TrailerPlayerView(item: item)
+            TrailerPlayerBuilder.build(item: item) { url in
+                openURL(url)
+            }
         }
     }
 }

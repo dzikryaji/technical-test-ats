@@ -2,74 +2,97 @@ import SwiftUI
 import WebKit
 
 struct TrailerPlayerView: View {
-    let item: TrailerSheetItem
+    @State private var presenter: TrailerPlayerPresenter
 
-    @State private var isLoading = true
-    @State private var loadFailed = false
-    @Environment(\.openURL) private var openURL
+    @MainActor
+    init(presenter: TrailerPlayerPresenter) {
+        _presenter = State(initialValue: presenter)
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if loadFailed {
-                    ContentUnavailableView {
-                        Label("Trailer could not be loaded", systemImage: "play.slash")
-                    } description: {
-                        Text("Open the trailer in YouTube instead.")
-                    } actions: {
-                        if let url = item.youtubeURL {
-                            Button("Open in YouTube") {
-                                openURL(url)
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
-                    .padding()
-                } else {
-                    ZStack {
-                        if let embedURL = item.embedURL {
-                            TrailerWebView(url: embedURL, isLoading: $isLoading, loadFailed: $loadFailed)
-                        } else {
-                            ContentUnavailableView("Trailer unavailable", systemImage: "play.slash")
-                        }
-
-                        if isLoading {
-                            ProgressView("Loading trailer")
-                        }
-                    }
-                }
-            }
-            .navigationTitle(item.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if let url = item.youtubeURL {
+            content
+                .navigationTitle(presenter.item.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Open in YouTube") {
-                            openURL(url)
+                            presenter.openInYouTube()
                         }
                     }
                 }
+        }
+        .task {
+            presenter.loadIfNeeded()
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch presenter.state {
+        case .idle, .loading, .ready:
+            ZStack {
+                TrailerWebView(
+                    videoKey: presenter.item.key,
+                    onFinish: presenter.didFinishLoading,
+                    onFail: presenter.didFailLoading
+                )
+                if presenter.state == .loading || presenter.state == .idle {
+                    ProgressView("Loading trailer")
+                }
             }
+        case .failed:
+            ContentUnavailableView {
+                Label("Trailer could not be loaded", systemImage: "play.slash")
+            } description: {
+                Text("Open the trailer in YouTube instead.")
+            } actions: {
+                Button("Open in YouTube") {
+                    presenter.openInYouTube()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding()
         }
     }
 }
 
 private struct TrailerWebView: UIViewRepresentable {
-    let url: URL
-    @Binding var isLoading: Bool
-    @Binding var loadFailed: Bool
+    let videoKey: String
+    let onFinish: @MainActor () -> Void
+    let onFail: @MainActor () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(isLoading: $isLoading, loadFailed: $loadFailed)
+        Coordinator(onFinish: onFinish, onFail: onFail)
     }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.scrollView.isScrollEnabled = false
-        webView.load(URLRequest(url: url))
+
+        let embedURL = "https://www.youtube-nocookie.com/embed/\(videoKey)?playsinline=1&rel=0&modestbranding=1"
+        let html = """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name='viewport' content='initial-scale=1.0, maximum-scale=1.0'>
+          <style>
+            html, body { margin: 0; padding: 0; background: black; height: 100%; }
+            iframe { border: 0; width: 100%; height: 100%; }
+          </style>
+        </head>
+        <body>
+          <iframe src="\(embedURL)" title="YouTube trailer"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </body>
+        </html>
+        """
+        webView.loadHTMLString(html, baseURL: URL(string: "https://www.youtube-nocookie.com"))
         return webView
     }
 
@@ -77,21 +100,20 @@ private struct TrailerWebView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
-        private let isLoading: Binding<Bool>
-        private let loadFailed: Binding<Bool>
+        private let onFinish: @MainActor () -> Void
+        private let onFail: @MainActor () -> Void
 
-        init(isLoading: Binding<Bool>, loadFailed: Binding<Bool>) {
-            self.isLoading = isLoading
-            self.loadFailed = loadFailed
+        init(onFinish: @escaping @MainActor () -> Void, onFail: @escaping @MainActor () -> Void) {
+            self.onFinish = onFinish
+            self.onFail = onFail
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            isLoading.wrappedValue = false
+            onFinish()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            isLoading.wrappedValue = false
-            loadFailed.wrappedValue = true
+            onFail()
         }
 
         func webView(
@@ -99,12 +121,16 @@ private struct TrailerWebView: UIViewRepresentable {
             didFailProvisionalNavigation navigation: WKNavigation!,
             withError error: Error
         ) {
-            isLoading.wrappedValue = false
-            loadFailed.wrappedValue = true
+            onFail()
         }
     }
 }
 
 #Preview {
-    TrailerPlayerView(item: TrailerSheetItem(id: "1", name: "Trailer", key: "dQw4w9WgXcQ"))
+    TrailerPlayerView(
+        presenter: TrailerPlayerPresenter(
+            item: TrailerSheetItem(id: "1", name: "Trailer", key: "hEJnMQG9ev8"),
+            router: PreviewTrailerPlayerRouter()
+        )
+    )
 }
