@@ -16,6 +16,9 @@ struct RootView: View {
                     AppRouteDestinationView(route: route, dependencies: dependencies)
                 }
         }
+        .sheet(item: $navigator.trailer) { item in
+            TrailerPlayerView(item: item)
+        }
     }
 }
 

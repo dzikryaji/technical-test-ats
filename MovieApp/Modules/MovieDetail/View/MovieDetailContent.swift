@@ -5,7 +5,9 @@ struct MovieDetailContent: View {
     let year: String
     let runtime: String
     let isFromCache: Bool
+    let trailer: TrailerSheetItem?
     let onShowReviews: () -> Void
+    let onPlayTrailer: () -> Void
 
     var body: some View {
         ScrollView {
@@ -80,9 +82,16 @@ struct MovieDetailContent: View {
                         .font(.body)
                 }
 
-                Button("Read reviews", systemImage: "text.bubble", action: onShowReviews)
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityLabel("Read reviews")
+                HStack(spacing: 12) {
+                    if trailer != nil {
+                        Button("Watch trailer", systemImage: "play.fill", action: onPlayTrailer)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityLabel("Watch trailer")
+                    }
+                    Button("Read reviews", systemImage: "text.bubble", action: onShowReviews)
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Read reviews")
+                }
             }
             .padding()
         }
@@ -95,6 +104,8 @@ struct MovieDetailContent: View {
         year: "2015",
         runtime: "2h 0m",
         isFromCache: false,
-        onShowReviews: {}
+        trailer: TrailerSheetItem(id: "1", name: "Trailer", key: "abc123"),
+        onShowReviews: {},
+        onPlayTrailer: {}
     )
 }

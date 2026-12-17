@@ -22,6 +22,7 @@ actor StubAPIClient: APIClient {
         case movieListFailFirst
         case movieDetailFailure
         case reviewListFailure
+        case trailerMissing
     }
 
     private let mode: Mode
@@ -36,10 +37,11 @@ actor StubAPIClient: APIClient {
         let isGenres = endpoint.path == TMDBEndpoint.genres.endpoint.path
         let isMovieList = endpoint.path == TMDBEndpoint.discover(genreID: 28, page: 1).endpoint.path
         let isReviews = endpoint.path.hasSuffix("/reviews")
+        let isVideos = endpoint.path.hasSuffix("/videos")
         let isDetail = endpoint.path.hasPrefix("/movie/")
             && endpoint.path.split(separator: "/").count == 2
 
-        guard isGenres || isMovieList || isDetail || isReviews else {
+        guard isGenres || isMovieList || isDetail || isReviews || isVideos else {
             throw StubAPIClientError.unsupportedEndpoint(endpoint)
         }
 
@@ -48,43 +50,47 @@ actor StubAPIClient: APIClient {
             throw NetworkError.notConnected
         case .movieListFailure:
             if isMovieList { throw NetworkError.serverError }
-            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews))
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews, isVideos: isVideos))
         case .movieListFailFirst:
             if isMovieList {
                 movieCallCount += 1
                 if movieCallCount == 1 { throw NetworkError.serverError }
                 return try Self.decode(Self.moviesJSON)
             }
-            return try Self.decode(Self.json(isMovieList: false, isDetail: isDetail, isReviews: isReviews))
+            return try Self.decode(Self.json(isMovieList: false, isDetail: isDetail, isReviews: isReviews, isVideos: isVideos))
         case .movieDetailFailure:
             if isDetail { throw NetworkError.serverError }
-            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: false, isReviews: isReviews))
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: false, isReviews: isReviews, isVideos: isVideos))
         case .reviewListFailure:
             if isReviews { throw NetworkError.serverError }
-            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: false))
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: false, isVideos: isVideos))
+        case .trailerMissing:
+            if isVideos { return try Self.decode(Self.emptyVideosJSON) }
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews, isVideos: false))
         case .online, .successThenFailure, .failureThenSuccess:
             callCount += 1
         }
 
         switch mode {
         case .online:
-            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews))
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews, isVideos: isVideos))
         case .successThenFailure:
             if callCount == 1 {
-                return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews))
+                return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews, isVideos: isVideos))
             }
             throw NetworkError.serverError
         case .failureThenSuccess:
             if callCount == 1 {
                 throw NetworkError.serverError
             }
-            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews))
-        case .offline, .movieListFailure, .movieListFailFirst, .movieDetailFailure, .reviewListFailure:
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail, isReviews: isReviews, isVideos: isVideos))
+        case .offline, .movieListFailure, .movieListFailFirst, .movieDetailFailure, .reviewListFailure, .trailerMissing:
             throw NetworkError.notConnected
         }
     }
 
-    private static func json(isMovieList: Bool, isDetail: Bool, isReviews: Bool) -> String {
+    private static func json(isMovieList: Bool, isDetail: Bool, isReviews: Bool, isVideos: Bool) -> String {
+        if isVideos { return videosJSON }
         if isReviews { return reviewsJSON }
         if isDetail { return detailJSON }
         if isMovieList { return moviesJSON }
@@ -174,6 +180,29 @@ actor StubAPIClient: APIClient {
       ],
       "total_pages": 1,
       "total_results": 1
+    }
+    """
+
+    private static let videosJSON = """
+    {
+      "id": 76341,
+      "results": [
+        {
+          "id": "video-1",
+          "name": "Official Trailer",
+          "key": "hEJnMQG9ev8",
+          "site": "YouTube",
+          "type": "Trailer",
+          "official": true
+        }
+      ]
+    }
+    """
+
+    private static let emptyVideosJSON = """
+    {
+      "id": 76341,
+      "results": []
     }
     """
 }

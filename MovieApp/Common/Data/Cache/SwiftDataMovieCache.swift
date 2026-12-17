@@ -210,4 +210,36 @@ actor SwiftDataMovieCache: MovieCache {
 
         try modelContext.save()
     }
+
+    func videos(movieID: Int) async throws -> CachedVideos? {
+        let descriptor = FetchDescriptor<CachedVideoList>(
+            predicate: #Predicate { $0.movieID == movieID }
+        )
+        guard let row = try modelContext.fetch(descriptor).first else { return nil }
+
+        let count = min(row.ids.count, row.names.count, row.keys.count, row.sites.count, row.types.count, row.officials.count)
+        let videos = (0..<count).map { index in
+            Video(
+                id: row.ids[index],
+                name: row.names[index],
+                key: row.keys[index],
+                site: row.sites[index],
+                type: row.types[index],
+                official: row.officials[index]
+            )
+        }
+        return CachedVideos(videos: videos, fetchedAt: row.fetchedAt)
+    }
+
+    func saveVideos(_ videos: [Video], movieID: Int, fetchedAt: Date) async throws {
+        let descriptor = FetchDescriptor<CachedVideoList>(
+            predicate: #Predicate { $0.movieID == movieID }
+        )
+        if let row = try modelContext.fetch(descriptor).first {
+            row.update(movieID: movieID, videos: videos, fetchedAt: fetchedAt)
+        } else {
+            modelContext.insert(CachedVideoList(movieID: movieID, videos: videos, fetchedAt: fetchedAt))
+        }
+        try modelContext.save()
+    }
 }

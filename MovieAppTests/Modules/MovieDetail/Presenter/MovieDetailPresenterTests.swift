@@ -35,7 +35,8 @@ struct MovieDetailPresenterTests {
                 detail: detail,
                 year: "2015",
                 runtime: "2h",
-                isFromCache: false
+                isFromCache: false,
+                trailer: nil
             )
         )
         #expect(presenter.title == "Mad Max: Fury Road")
@@ -68,7 +69,8 @@ struct MovieDetailPresenterTests {
                 detail: sparse,
                 year: "Unknown year",
                 runtime: "Runtime unavailable",
-                isFromCache: true
+                isFromCache: true,
+                trailer: nil
             )
         )
     }
@@ -92,7 +94,8 @@ struct MovieDetailPresenterTests {
                 detail: detail,
                 year: "2015",
                 runtime: "2h",
-                isFromCache: false
+                isFromCache: false,
+                trailer: nil
             )
         )
         #expect(await interactor.callCount() == 2)
@@ -111,6 +114,49 @@ struct MovieDetailPresenterTests {
 
         await presenter.loadIfNeeded()
         #expect(await interactor.callCount() == 2)
+    }
+
+    @Test
+    func showsTrailerWhenAvailable() async {
+        let trailer = Video(id: "v1", name: "Official Trailer", key: "abc123", site: "YouTube", type: "Trailer", official: true)
+        let interactor = MockMovieDetailInteractor(
+            results: [.success(Loaded(value: detail, isFromCache: false))],
+            trailerResults: [.success(Loaded(value: trailer, isFromCache: false))]
+        )
+        let presenter = makePresenter(interactor: interactor)
+
+        await presenter.loadIfNeeded()
+
+        #expect(
+            presenter.state == .content(
+                detail: detail,
+                year: "2015",
+                runtime: "2h",
+                isFromCache: false,
+                trailer: TrailerSheetItem(id: "v1", name: "Official Trailer", key: "abc123")
+            )
+        )
+    }
+
+    @Test
+    func detailLoadsWhenTrailerRequestFails() async {
+        let interactor = MockMovieDetailInteractor(
+            results: [.success(Loaded(value: detail, isFromCache: false))],
+            trailerResults: [.failure(NetworkError.serverError)]
+        )
+        let presenter = makePresenter(interactor: interactor)
+
+        await presenter.loadIfNeeded()
+
+        #expect(
+            presenter.state == .content(
+                detail: detail,
+                year: "2015",
+                runtime: "2h",
+                isFromCache: false,
+                trailer: nil
+            )
+        )
     }
 
     private func makePresenter(interactor: MovieDetailInteractorProtocol) -> MovieDetailPresenter {

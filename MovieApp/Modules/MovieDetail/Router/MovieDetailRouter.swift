@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 protocol MovieDetailRouterProtocol: Sendable {
     func showReviews(movieID: Int)
+    func showTrailer(_ item: TrailerSheetItem)
 }
 
 @MainActor
@@ -15,5 +16,9 @@ struct MovieDetailRouter: MovieDetailRouterProtocol {
 
     func showReviews(movieID: Int) {
         navigator.push(.reviews(movieID: movieID))
+    }
+
+    func showTrailer(_ item: TrailerSheetItem) {
+        navigator.presentTrailer(item)
     }
 }

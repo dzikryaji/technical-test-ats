@@ -154,4 +154,27 @@ struct TMDBMovieRepository: MovieRepository {
             throw error
         }
     }
+
+    func videos(movieID: Int) async throws -> Loaded<[Video]> {
+        let cached = try? await cache.videos(movieID: movieID)
+        let policy = CachePolicy.default
+        if let cached,
+           policy.isFresh(fetchedAt: cached.fetchedAt, now: now(), timeToLive: policy.videoTimeToLive) {
+            return Loaded(value: cached.videos, isFromCache: false)
+        }
+
+        do {
+            let response: VideoResponseDTO = try await apiClient.get(
+                TMDBEndpoint.videos(movieID: movieID).endpoint
+            )
+            let videos = VideoMapper.map(response.results)
+            try? await cache.saveVideos(videos, movieID: movieID, fetchedAt: now())
+            return Loaded(value: videos, isFromCache: false)
+        } catch {
+            if let cached {
+                return Loaded(value: cached.videos, isFromCache: true)
+            }
+            throw error
+        }
+    }
 }

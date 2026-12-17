@@ -5,6 +5,7 @@ enum TMDBEndpoint: Sendable {
     case discover(genreID: Int, page: Int)
     case movieDetail(id: Int)
     case reviews(movieID: Int, page: Int)
+    case videos(movieID: Int)
 
     var endpoint: Endpoint {
         switch self {
@@ -36,6 +37,11 @@ enum TMDBEndpoint: Sendable {
                     URLQueryItem(name: "language", value: "en-US"),
                     URLQueryItem(name: "page", value: String(page)),
                 ]
+            )
+        case let .videos(movieID):
+            Endpoint(
+                path: "/movie/\(movieID)/videos",
+                queryItems: [URLQueryItem(name: "language", value: "en-US")]
             )
         }
     }

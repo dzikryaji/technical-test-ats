@@ -39,6 +39,8 @@ actor MockMovieCache: MovieCache {
     private var detailSaves: [MovieDetail] = []
     private var reviewPages: [String: CachedReviews] = [:]
     private var reviewSaves: [CachedReviews] = []
+    private var cachedVideos: [Int: CachedVideos] = [:]
+    private var videoSaves: [[Video]] = []
 
     init(
         cached: CachedGenres? = nil,
@@ -151,6 +153,22 @@ actor MockMovieCache: MovieCache {
     func savedReviewPages() -> [CachedReviews] {
         reviewSaves
     }
+
+    func videos(movieID: Int) async throws -> CachedVideos? {
+        cachedVideos[movieID]
+    }
+
+    func saveVideos(_ videos: [Video], movieID: Int, fetchedAt: Date) async throws {
+        if let saveError {
+            throw saveError
+        }
+        cachedVideos[movieID] = CachedVideos(videos: videos, fetchedAt: fetchedAt)
+        videoSaves.append(videos)
+    }
+
+    func savedVideos() -> [[Video]] {
+        videoSaves
+    }
 }
 
 actor MockInteractor: GenreListInteractorProtocol {
@@ -224,16 +242,27 @@ final class SpyMovieListRouter: MovieListRouterProtocol {
 
 actor MockMovieDetailInteractor: MovieDetailInteractorProtocol {
     private var results: [Result<Loaded<MovieDetail>, Error>]
+    private var trailerResults: [Result<Loaded<Video?>, Error>]
     private var count = 0
 
-    init(results: [Result<Loaded<MovieDetail>, Error>]) {
+    init(
+        results: [Result<Loaded<MovieDetail>, Error>],
+        trailerResults: [Result<Loaded<Video?>, Error>] = [.success(Loaded(value: nil, isFromCache: false))]
+    ) {
         precondition(!results.isEmpty)
+        precondition(!trailerResults.isEmpty)
         self.results = results
+        self.trailerResults = trailerResults
     }
 
     func detail(id: Int) async throws -> Loaded<MovieDetail> {
         count += 1
         let result = results.count == 1 ? results[0] : results.removeFirst()
+        return try result.get()
+    }
+
+    func trailer(movieID: Int) async throws -> Loaded<Video?> {
+        let result = trailerResults.count == 1 ? trailerResults[0] : trailerResults.removeFirst()
         return try result.get()
     }
 
@@ -245,9 +274,14 @@ actor MockMovieDetailInteractor: MovieDetailInteractorProtocol {
 @MainActor
 final class SpyMovieDetailRouter: MovieDetailRouterProtocol {
     private(set) var shownReviewMovieIDs: [Int] = []
+    private(set) var shownTrailers: [TrailerSheetItem] = []
 
     func showReviews(movieID: Int) {
         shownReviewMovieIDs.append(movieID)
+    }
+
+    func showTrailer(_ item: TrailerSheetItem) {
+        shownTrailers.append(item)
     }
 }
 

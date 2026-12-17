@@ -4,18 +4,21 @@ struct MovieDetailStateView: View {
     let state: MovieDetailViewState
     let onRetry: () async -> Void
     let onShowReviews: () -> Void
+    let onPlayTrailer: () -> Void
 
     var body: some View {
         switch state {
         case .idle, .loading:
             LoadingView()
-        case let .content(detail, year, runtime, isFromCache):
+        case let .content(detail, year, runtime, isFromCache, trailer):
             MovieDetailContent(
                 detail: detail,
                 year: year,
                 runtime: runtime,
                 isFromCache: isFromCache,
-                onShowReviews: onShowReviews
+                trailer: trailer,
+                onShowReviews: onShowReviews,
+                onPlayTrailer: onPlayTrailer
             )
         case let .error(message):
             ErrorStateView(
@@ -28,5 +31,5 @@ struct MovieDetailStateView: View {
 }
 
 #Preview {
-    MovieDetailStateView(state: .loading, onRetry: {}, onShowReviews: {})
+    MovieDetailStateView(state: .loading, onRetry: {}, onShowReviews: {}, onPlayTrailer: {})
 }

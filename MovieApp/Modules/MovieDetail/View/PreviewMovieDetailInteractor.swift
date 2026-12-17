@@ -17,4 +17,8 @@ struct PreviewMovieDetailInteractor: MovieDetailInteractorProtocol {
     func detail(id: Int) async throws -> Loaded<MovieDetail> {
         Loaded(value: Self.detail, isFromCache: false)
     }
+
+    func trailer(movieID: Int) async throws -> Loaded<Video?> {
+        Loaded(value: nil, isFromCache: false)
+    }
 }

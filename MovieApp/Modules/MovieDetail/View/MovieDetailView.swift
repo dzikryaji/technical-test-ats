@@ -12,7 +12,8 @@ struct MovieDetailView: View {
         MovieDetailStateView(
             state: presenter.state,
             onRetry: retry,
-            onShowReviews: showReviews
+            onShowReviews: showReviews,
+            onPlayTrailer: playTrailer
         )
         .navigationTitle(presenter.title)
         .task {
@@ -26,6 +27,10 @@ struct MovieDetailView: View {
 
     private func showReviews() {
         presenter.showReviews()
+    }
+
+    private func playTrailer() {
+        presenter.playTrailer()
     }
 }
 

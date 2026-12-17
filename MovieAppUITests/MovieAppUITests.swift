@@ -202,4 +202,27 @@ final class MovieAppUITests: XCTestCase {
                 .waitForExistence(timeout: 4)
         )
     }
+
+    @MainActor
+    func testMovieDetailHidesTrailerButtonWhenMissing() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingTrailerMissing", "-UITestingOpenDetail"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["What a lovely day."].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Watch trailer"].exists)
+    }
+
+    @MainActor
+    func testMovieDetailOpensTrailer() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-UITestingOpenDetail"]
+        app.launch()
+
+        let trailerButton = app.buttons["Watch trailer"]
+        XCTAssertTrue(trailerButton.waitForExistence(timeout: 4))
+        trailerButton.tap()
+
+        XCTAssertTrue(app.buttons["Open in YouTube"].waitForExistence(timeout: 4))
+    }
 }

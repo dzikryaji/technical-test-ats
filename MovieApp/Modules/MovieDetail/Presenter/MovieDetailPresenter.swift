@@ -12,7 +12,7 @@ final class MovieDetailPresenter {
     private var hasLoaded = false
 
     var title: String {
-        if case let .content(detail, _, _, _) = state { return detail.title }
+        if case let .content(detail, _, _, _, _) = state { return detail.title }
         return "Movie"
     }
 
@@ -39,6 +39,11 @@ final class MovieDetailPresenter {
         router.showReviews(movieID: movieID)
     }
 
+    func playTrailer() {
+        guard case let .content(_, _, _, _, trailer) = state, let trailer else { return }
+        router.showTrailer(trailer)
+    }
+
     private func load(showLoading: Bool) async {
         if showLoading || !hasLoaded {
             state = .loading
@@ -46,12 +51,14 @@ final class MovieDetailPresenter {
 
         do {
             let loaded = try await interactor.detail(id: movieID)
+            let trailer = await loadTrailer()
             hasLoaded = true
             state = .content(
                 detail: loaded.value,
                 year: Self.year(for: loaded.value.releaseDate),
                 runtime: Self.runtimeText(for: loaded.value.runtime),
-                isFromCache: loaded.isFromCache
+                isFromCache: loaded.isFromCache,
+                trailer: trailer
             )
         } catch {
             if PresentationErrorMessage.isCancellation(error) {
@@ -61,6 +68,16 @@ final class MovieDetailPresenter {
                 return
             }
             state = .error(message: PresentationErrorMessage.message(for: error))
+        }
+    }
+
+    private func loadTrailer() async -> TrailerSheetItem? {
+        do {
+            let loaded = try await interactor.trailer(movieID: movieID)
+            guard let video = loaded.value else { return nil }
+            return TrailerSheetItem(id: video.id, name: video.name, key: video.key)
+        } catch {
+            return nil
         }
     }
 

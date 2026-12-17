@@ -19,6 +19,11 @@ final class AppDependencies {
                 .movieDetail(movieID: 76341),
                 .reviews(movieID: 76341),
             ]
+        } else if arguments.contains("-UITestingOpenDetail") {
+            navigator.path = [
+                .movieList(genreID: 28, genreName: "Action"),
+                .movieDetail(movieID: 76341),
+            ]
         }
         let isUITesting = arguments.contains("-UITesting")
         let isUITestingOffline = arguments.contains("-UITestingOffline")
@@ -28,8 +33,9 @@ final class AppDependencies {
         let isMovieListFailFirst = arguments.contains("-UITestingMovieListFailFirst")
         let isMovieDetailFailure = arguments.contains("-UITestingMovieDetailFailure")
         let isReviewListFailure = arguments.contains("-UITestingReviewListFailure")
+        let isTrailerMissing = arguments.contains("-UITestingTrailerMissing")
         let isTesting = isUITesting || isUITestingOffline || isSuccessThenFailure
-            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure
+            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing
 
         do {
             let container = try Self.makeContainer(inMemory: isTesting)
@@ -47,7 +53,8 @@ final class AppDependencies {
                 isMovieListFailure: isMovieListFailure,
                 isMovieListFailFirst: isMovieListFailFirst,
                 isMovieDetailFailure: isMovieDetailFailure,
-                isReviewListFailure: isReviewListFailure
+                isReviewListFailure: isReviewListFailure,
+                isTrailerMissing: isTrailerMissing
             )
             repository = TMDBMovieRepository(apiClient: apiClient, cache: cache)
             configurationMessage = nil
@@ -65,10 +72,11 @@ final class AppDependencies {
         isMovieListFailure: Bool,
         isMovieListFailFirst: Bool,
         isMovieDetailFailure: Bool,
-        isReviewListFailure: Bool
+        isReviewListFailure: Bool,
+        isTrailerMissing: Bool
     ) throws -> APIClient {
         if isUITesting || isUITestingOffline || isSuccessThenFailure || isFailureThenSuccess
-            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure {
+            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing {
 #if DEBUG
             let mode: StubAPIClient.Mode
             if isUITestingOffline {
@@ -81,6 +89,8 @@ final class AppDependencies {
                 mode = .movieDetailFailure
             } else if isReviewListFailure {
                 mode = .reviewListFailure
+            } else if isTrailerMissing {
+                mode = .trailerMissing
             } else if isFailureThenSuccess {
                 mode = .failureThenSuccess
             } else if isSuccessThenFailure {
@@ -109,6 +119,7 @@ final class AppDependencies {
             CachedMovieDetail.self,
             CachedReview.self,
             CachedReviewPageRecord.self,
+            CachedVideoList.self,
         ])
 
         let configuration: ModelConfiguration
@@ -203,6 +214,16 @@ final class AppDependencies {
                 fetchedAt: fetchedAt
             )
         )
+
+        let video = Video(
+            id: "video-1",
+            name: "Official Trailer",
+            key: "hEJnMQG9ev8",
+            site: "YouTube",
+            type: "Trailer",
+            official: true
+        )
+        context.insert(CachedVideoList(movieID: 76341, videos: [video], fetchedAt: fetchedAt))
 
         try? context.save()
     }
