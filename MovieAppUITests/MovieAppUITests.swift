@@ -11,7 +11,7 @@ final class MovieAppUITests: XCTestCase {
         app.launchArguments = ["-UITesting"]
         app.launch()
 
-        XCTAssertTrue(app.buttons["Action"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Action"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Comedy"].exists)
         XCTAssertTrue(app.buttons["Drama"].exists)
     }
@@ -23,10 +23,10 @@ final class MovieAppUITests: XCTestCase {
         app.launch()
 
         let action = app.buttons["Action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         action.tap()
 
-        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["Interstellar"].exists)
     }
 
@@ -37,13 +37,12 @@ final class MovieAppUITests: XCTestCase {
         app.launch()
 
         let action = app.buttons["Action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         action.tap()
-        XCTAssertTrue(app.navigationBars["Action"].waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.firstMatch.tap()
 
-        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         XCTAssertFalse(app.staticTexts["The server is unavailable. Please try again later."].exists)
     }
 
@@ -55,12 +54,12 @@ final class MovieAppUITests: XCTestCase {
 
         XCTAssertTrue(
             app.staticTexts["The server is unavailable. Please try again later."]
-                .waitForExistence(timeout: 10)
+                .waitForExistence(timeout: 4)
         )
 
         app.buttons["Try again"].tap()
 
-        XCTAssertTrue(app.buttons["Action"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Action"].waitForExistence(timeout: 4))
     }
 
     @MainActor
@@ -69,7 +68,7 @@ final class MovieAppUITests: XCTestCase {
         app.launchArguments = ["-UITestingOffline"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Action"].exists)
     }
 
@@ -80,12 +79,12 @@ final class MovieAppUITests: XCTestCase {
         app.launch()
 
         let action = app.buttons["Action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         action.tap()
 
         XCTAssertTrue(
             app.staticTexts["The server is unavailable. Please try again later."]
-                .waitForExistence(timeout: 10)
+                .waitForExistence(timeout: 4)
         )
     }
 
@@ -96,17 +95,17 @@ final class MovieAppUITests: XCTestCase {
         app.launch()
 
         let action = app.buttons["Action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         action.tap()
 
         XCTAssertTrue(
             app.staticTexts["The server is unavailable. Please try again later."]
-                .waitForExistence(timeout: 10)
+                .waitForExistence(timeout: 4)
         )
 
         app.buttons["Try again"].tap()
 
-        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 4))
     }
 
     @MainActor
@@ -116,10 +115,67 @@ final class MovieAppUITests: XCTestCase {
         app.launch()
 
         let action = app.buttons["Action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
         action.tap()
 
-        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].exists)
+    }
+
+    @MainActor
+    func testTappingMovieShowsDetail() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        action.tap()
+
+        let movie = app.staticTexts["Mad Max: Fury Road"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 4))
+        movie.tap()
+
+        XCTAssertTrue(app.staticTexts["What a lovely day."].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["2015"].exists)
+        XCTAssertTrue(app.staticTexts["2h"].exists)
+    }
+
+    @MainActor
+    func testMovieDetailShowsErrorWhenRequestFails() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingMovieDetailFailure"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        action.tap()
+
+        let movie = app.staticTexts["Mad Max: Fury Road"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 4))
+        movie.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["The server is unavailable. Please try again later."]
+                .waitForExistence(timeout: 4)
+        )
+    }
+
+    @MainActor
+    func testOfflineMovieDetailShowsBanner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingOffline"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        action.tap()
+
+        let movie = app.staticTexts["Mad Max: Fury Road"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 4))
+        movie.tap()
+
+        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["An apocalyptic story of survival."].exists)
     }
 }

@@ -35,17 +35,21 @@ actor MockMovieCache: MovieCache {
     private var moviePages: [String: CachedMovies] = [:]
     private var movieSaves: [CachedMovies] = []
     private var clearedGenreIDs: [Int] = []
+    private var cachedDetail: CachedDetail?
+    private var detailSaves: [MovieDetail] = []
 
     init(
         cached: CachedGenres? = nil,
         cachedMovies: CachedMovies? = nil,
         cachedGenreID: Int = 28,
-        cachedPage: Int = 1
+        cachedPage: Int = 1,
+        cachedDetail: CachedDetail? = nil
     ) {
         stored = cached
         if let cachedMovies {
             moviePages[CachedPageRecord.key(genreID: cachedGenreID, page: cachedPage)] = cachedMovies
         }
+        self.cachedDetail = cachedDetail
     }
 
     func setSaveError(_ error: Error?) {
@@ -102,6 +106,24 @@ actor MockMovieCache: MovieCache {
 
     func clearedGenres() -> [Int] {
         clearedGenreIDs
+    }
+
+    func movieDetail(id: Int) async throws -> CachedDetail? {
+        guard cachedDetail?.detail.id == id else { return nil }
+        return cachedDetail
+    }
+
+    func saveMovieDetail(_ detail: MovieDetail, fetchedAt: Date) async throws {
+        if let saveError {
+            throw saveError
+        }
+
+        cachedDetail = CachedDetail(detail: detail, fetchedAt: fetchedAt)
+        detailSaves.append(detail)
+    }
+
+    func savedMovieDetails() -> [MovieDetail] {
+        detailSaves
     }
 }
 
@@ -171,5 +193,34 @@ final class SpyMovieListRouter: MovieListRouterProtocol {
 
     func showMovieDetail(movieID: Int) {
         shownMovieIDs.append(movieID)
+    }
+}
+
+actor MockMovieDetailInteractor: MovieDetailInteractorProtocol {
+    private var results: [Result<Loaded<MovieDetail>, Error>]
+    private var count = 0
+
+    init(results: [Result<Loaded<MovieDetail>, Error>]) {
+        precondition(!results.isEmpty)
+        self.results = results
+    }
+
+    func detail(id: Int) async throws -> Loaded<MovieDetail> {
+        count += 1
+        let result = results.count == 1 ? results[0] : results.removeFirst()
+        return try result.get()
+    }
+
+    func callCount() -> Int {
+        count
+    }
+}
+
+@MainActor
+final class SpyMovieDetailRouter: MovieDetailRouterProtocol {
+    private(set) var shownReviewMovieIDs: [Int] = []
+
+    func showReviews(movieID: Int) {
+        shownReviewMovieIDs.append(movieID)
     }
 }

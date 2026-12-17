@@ -12,4 +12,6 @@ protocol MovieCache: Sendable {
         fetchedAt: Date
     ) async throws
     func clearMoviePages(genreID: Int) async throws
+    func movieDetail(id: Int) async throws -> CachedDetail?
+    func saveMovieDetail(_ detail: MovieDetail, fetchedAt: Date) async throws
 }

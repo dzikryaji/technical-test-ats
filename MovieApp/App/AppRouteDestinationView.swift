@@ -21,13 +21,26 @@ struct AppRouteDestinationView: View {
                 )
             }
         case let .movieDetail(movieID):
-            // TEMPORARY: replaced when the movie detail screen is built
+            if let repository = dependencies.repository {
+                MovieDetailBuilder.build(
+                    repository: repository,
+                    navigator: dependencies.navigator,
+                    movieID: movieID
+                )
+            } else {
+                ErrorStateView(
+                    title: "Configuration required",
+                    message: dependencies.configurationMessage ?? "Add a TMDB access token to Secrets.plist."
+                )
+            }
+        case let .reviews(movieID):
+            // TEMPORARY: replaced when the review list screen is built
             ContentUnavailableView(
-                "Movie details coming soon",
-                systemImage: "film",
-                description: Text("Details for movie \(movieID) are coming soon.")
+                "Reviews coming soon",
+                systemImage: "text.bubble",
+                description: Text("Reviews for movie \(movieID) are coming soon.")
             )
-            .navigationTitle("Movie")
+            .navigationTitle("Reviews")
         }
     }
 }

@@ -85,6 +85,30 @@ struct StubAPIClientTests {
     }
 
     @Test
+    func decodesMovieDetailEndpoint() async throws {
+        let client = StubAPIClient(mode: .online)
+
+        let response: MovieDetailDTO = try await client.get(
+            TMDBEndpoint.movieDetail(id: 76341).endpoint
+        )
+
+        #expect(response.id == 76341)
+        #expect(response.title == "Mad Max: Fury Road")
+        #expect(response.runtime == 120)
+    }
+
+    @Test
+    func movieDetailFailureThrowsForDetail() async throws {
+        let client = StubAPIClient(mode: .movieDetailFailure)
+
+        await #expect(throws: NetworkError.serverError) {
+            let _: MovieDetailDTO = try await client.get(
+                TMDBEndpoint.movieDetail(id: 76341).endpoint
+            )
+        }
+    }
+
+    @Test
     func unsupportedEndpointThrows() async throws {
         let client = StubAPIClient(mode: .online)
         let endpoint = Endpoint(path: "/unsupported")

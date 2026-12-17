@@ -107,4 +107,40 @@ actor SwiftDataMovieCache: MovieCache {
         }
         try modelContext.save()
     }
+
+    func movieDetail(id: Int) async throws -> CachedDetail? {
+        let descriptor = FetchDescriptor<CachedMovieDetail>(
+            predicate: #Predicate { $0.id == id }
+        )
+        guard let row = try modelContext.fetch(descriptor).first else {
+            return nil
+        }
+
+        let detail = MovieDetail(
+            id: row.id,
+            title: row.title,
+            posterPath: row.posterPath,
+            backdropPath: row.backdropPath,
+            tagline: row.tagline,
+            voteAverage: row.voteAverage,
+            releaseDate: row.releaseDate,
+            runtime: row.runtime,
+            genres: zip(row.genreIDs, row.genreNames).map { Genre(id: $0.0, name: $0.1) },
+            overview: row.overview
+        )
+        return CachedDetail(detail: detail, fetchedAt: row.fetchedAt)
+    }
+
+    func saveMovieDetail(_ detail: MovieDetail, fetchedAt: Date) async throws {
+        let id = detail.id
+        let descriptor = FetchDescriptor<CachedMovieDetail>(
+            predicate: #Predicate { $0.id == id }
+        )
+        if let row = try modelContext.fetch(descriptor).first {
+            row.update(with: detail, fetchedAt: fetchedAt)
+        } else {
+            modelContext.insert(CachedMovieDetail(detail: detail, fetchedAt: fetchedAt))
+        }
+        try modelContext.save()
+    }
 }

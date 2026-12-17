@@ -19,8 +19,9 @@ final class AppDependencies {
         let isFailureThenSuccess = arguments.contains("-UITestingFailureThenSuccess")
         let isMovieListFailure = arguments.contains("-UITestingMovieListFailure")
         let isMovieListFailFirst = arguments.contains("-UITestingMovieListFailFirst")
+        let isMovieDetailFailure = arguments.contains("-UITestingMovieDetailFailure")
         let isTesting = isUITesting || isUITestingOffline || isSuccessThenFailure
-            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst
+            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure
 
         do {
             let container = try Self.makeContainer(inMemory: isTesting)
@@ -36,7 +37,8 @@ final class AppDependencies {
                 isSuccessThenFailure: isSuccessThenFailure,
                 isFailureThenSuccess: isFailureThenSuccess,
                 isMovieListFailure: isMovieListFailure,
-                isMovieListFailFirst: isMovieListFailFirst
+                isMovieListFailFirst: isMovieListFailFirst,
+                isMovieDetailFailure: isMovieDetailFailure
             )
             repository = TMDBMovieRepository(apiClient: apiClient, cache: cache)
             configurationMessage = nil
@@ -52,10 +54,11 @@ final class AppDependencies {
         isSuccessThenFailure: Bool,
         isFailureThenSuccess: Bool,
         isMovieListFailure: Bool,
-        isMovieListFailFirst: Bool
+        isMovieListFailFirst: Bool,
+        isMovieDetailFailure: Bool
     ) throws -> APIClient {
         if isUITesting || isUITestingOffline || isSuccessThenFailure || isFailureThenSuccess
-            || isMovieListFailure || isMovieListFailFirst {
+            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure {
 #if DEBUG
             let mode: StubAPIClient.Mode
             if isUITestingOffline {
@@ -64,6 +67,8 @@ final class AppDependencies {
                 mode = .movieListFailure
             } else if isMovieListFailFirst {
                 mode = .movieListFailFirst
+            } else if isMovieDetailFailure {
+                mode = .movieDetailFailure
             } else if isFailureThenSuccess {
                 mode = .failureThenSuccess
             } else if isSuccessThenFailure {
@@ -85,7 +90,12 @@ final class AppDependencies {
     }
 
     private static func makeContainer(inMemory: Bool) throws -> ModelContainer {
-        let schema = Schema([CachedGenre.self, CachedMovie.self, CachedPageRecord.self])
+        let schema = Schema([
+            CachedGenre.self,
+            CachedMovie.self,
+            CachedPageRecord.self,
+            CachedMovieDetail.self,
+        ])
 
         let configuration: ModelConfiguration
         if inMemory {
@@ -147,6 +157,20 @@ final class AppDependencies {
                 fetchedAt: fetchedAt
             )
         )
+
+        let detail = MovieDetail(
+            id: 76341,
+            title: "Mad Max: Fury Road",
+            posterPath: nil,
+            backdropPath: nil,
+            tagline: "What a lovely day.",
+            voteAverage: 7.9,
+            releaseDate: "2015-05-15",
+            runtime: 120,
+            genres: [Genre(id: 28, name: "Action")],
+            overview: "An apocalyptic story of survival."
+        )
+        context.insert(CachedMovieDetail(detail: detail, fetchedAt: fetchedAt))
 
         try? context.save()
     }

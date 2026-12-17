@@ -20,6 +20,7 @@ actor StubAPIClient: APIClient {
         case failureThenSuccess
         case movieListFailure
         case movieListFailFirst
+        case movieDetailFailure
     }
 
     private let mode: Mode
@@ -31,46 +32,57 @@ actor StubAPIClient: APIClient {
     }
 
     func get<T: Decodable & Sendable>(_ endpoint: Endpoint) async throws -> T {
-        guard endpoint.path == TMDBEndpoint.genres.endpoint.path
-                || endpoint.path == TMDBEndpoint.discover(genreID: 28, page: 1).endpoint.path else {
+        let isGenres = endpoint.path == TMDBEndpoint.genres.endpoint.path
+        let isMovieList = endpoint.path == TMDBEndpoint.discover(genreID: 28, page: 1).endpoint.path
+        let isDetail = endpoint.path.hasPrefix("/movie/")
+            && endpoint.path.split(separator: "/").count == 2
+
+        guard isGenres || isMovieList || isDetail else {
             throw StubAPIClientError.unsupportedEndpoint(endpoint)
         }
-
-        let isMovieList = endpoint.path == "/discover/movie"
 
         switch mode {
         case .offline:
             throw NetworkError.notConnected
         case .movieListFailure:
             if isMovieList { throw NetworkError.serverError }
-            return try Self.decode(Self.genresJSON)
+            return try Self.decode(isDetail ? Self.detailJSON : Self.genresJSON)
         case .movieListFailFirst:
             if isMovieList {
                 movieCallCount += 1
                 if movieCallCount == 1 { throw NetworkError.serverError }
                 return try Self.decode(Self.moviesJSON)
             }
-            return try Self.decode(Self.genresJSON)
+            return try Self.decode(isDetail ? Self.detailJSON : Self.genresJSON)
+        case .movieDetailFailure:
+            if isDetail { throw NetworkError.serverError }
+            return try Self.decode(isMovieList ? Self.moviesJSON : Self.genresJSON)
         case .online, .successThenFailure, .failureThenSuccess:
             callCount += 1
         }
 
         switch mode {
         case .online:
-            return try Self.decode(isMovieList ? Self.moviesJSON : Self.genresJSON)
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail))
         case .successThenFailure:
             if callCount == 1 {
-                return try Self.decode(Self.genresJSON)
+                return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail))
             }
             throw NetworkError.serverError
         case .failureThenSuccess:
             if callCount == 1 {
                 throw NetworkError.serverError
             }
-            return try Self.decode(Self.genresJSON)
-        case .offline, .movieListFailure, .movieListFailFirst:
+            return try Self.decode(Self.json(isMovieList: isMovieList, isDetail: isDetail))
+        case .offline, .movieListFailure, .movieListFailFirst, .movieDetailFailure:
             throw NetworkError.notConnected
         }
+    }
+
+    private static func json(isMovieList: Bool, isDetail: Bool) -> String {
+        if isDetail { return detailJSON }
+        if isMovieList { return moviesJSON }
+        return genresJSON
     }
 
     private static func decode<T: Decodable & Sendable>(_ json: String) throws -> T {
@@ -114,6 +126,23 @@ actor StubAPIClient: APIClient {
       ],
       "total_pages": 1,
       "total_results": 2
+    }
+    """
+
+    private static let detailJSON = """
+    {
+      "id": 76341,
+      "title": "Mad Max: Fury Road",
+      "poster_path": null,
+      "backdrop_path": null,
+      "tagline": "What a lovely day.",
+      "vote_average": 7.9,
+      "release_date": "2015-05-15",
+      "runtime": 120,
+      "genres": [
+        { "id": 28, "name": "Action" }
+      ],
+      "overview": "An apocalyptic story of survival."
     }
     """
 }

@@ -83,4 +83,31 @@ struct TMDBMovieRepository: MovieRepository {
             throw error
         }
     }
+
+    func movieDetail(id: Int) async throws -> Loaded<MovieDetail> {
+        let cached = try? await cache.movieDetail(id: id)
+
+        if let cached,
+           CachePolicy.default.isFresh(
+               fetchedAt: cached.fetchedAt,
+               now: now(),
+               timeToLive: CachePolicy.default.detailTimeToLive
+           ) {
+            return Loaded(value: cached.detail, isFromCache: false)
+        }
+
+        do {
+            let response: MovieDetailDTO = try await apiClient.get(
+                TMDBEndpoint.movieDetail(id: id).endpoint
+            )
+            let detail = MovieDetailMapper.map(response)
+            try? await cache.saveMovieDetail(detail, fetchedAt: now())
+            return Loaded(value: detail, isFromCache: false)
+        } catch {
+            if let cached {
+                return Loaded(value: cached.detail, isFromCache: true)
+            }
+            throw error
+        }
+    }
 }
