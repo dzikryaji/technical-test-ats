@@ -13,7 +13,7 @@ struct RootView: View {
         NavigationStack(path: $navigator.path) {
             RootContentView(dependencies: dependencies)
                 .navigationDestination(for: AppRoute.self) { route in
-                    AppRouteDestinationView(route: route)
+                    AppRouteDestinationView(route: route, dependencies: dependencies)
                 }
         }
     }

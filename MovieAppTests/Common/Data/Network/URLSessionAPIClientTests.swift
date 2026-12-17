@@ -82,6 +82,19 @@ struct URLSessionAPIClientTests {
         }
     }
 
+    @Test
+    func rethrowsCancellationWithoutMapping() async throws {
+        MockURLProtocol.handler = { _ in
+            throw URLError(.cancelled)
+        }
+
+        let client = try makeClient()
+
+        await #expect(throws: CancellationError.self) {
+            let _: GenreResponseDTO = try await client.get(TMDBEndpoint.genres.endpoint)
+        }
+    }
+
     private func expectStatusMapping(_ statusCode: Int, error: NetworkError) async throws {
         MockURLProtocol.handler = { request in
             let response = try MockURLProtocol.response(for: request, statusCode: statusCode)

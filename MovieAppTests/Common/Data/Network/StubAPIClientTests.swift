@@ -49,6 +49,42 @@ struct StubAPIClientTests {
     }
 
     @Test
+    func decodesDiscoverEndpoint() async throws {
+        let client = StubAPIClient(mode: .online)
+
+        let response: PagedResponseDTO<MovieDTO> = try await client.get(
+            TMDBEndpoint.discover(genreID: 28, page: 1).endpoint
+        )
+
+        #expect(response.results.count == 2)
+        #expect(response.totalPages == 1)
+    }
+
+    @Test
+    func movieListFailureThrowsForDiscover() async throws {
+        let client = StubAPIClient(mode: .movieListFailure)
+
+        await #expect(throws: NetworkError.serverError) {
+            let _: PagedResponseDTO<MovieDTO> = try await client.get(
+                TMDBEndpoint.discover(genreID: 28, page: 1).endpoint
+            )
+        }
+    }
+
+    @Test
+    func movieListFailFirstRecoversOnSecondRequest() async throws {
+        let client = StubAPIClient(mode: .movieListFailFirst)
+        let endpoint = TMDBEndpoint.discover(genreID: 28, page: 1).endpoint
+
+        await #expect(throws: NetworkError.serverError) {
+            let _: PagedResponseDTO<MovieDTO> = try await client.get(endpoint)
+        }
+
+        let response: PagedResponseDTO<MovieDTO> = try await client.get(endpoint)
+        #expect(response.results.count == 2)
+    }
+
+    @Test
     func unsupportedEndpointThrows() async throws {
         let client = StubAPIClient(mode: .online)
         let endpoint = Endpoint(path: "/unsupported")

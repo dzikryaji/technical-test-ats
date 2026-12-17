@@ -2,21 +2,39 @@ import SwiftUI
 
 struct AppRouteDestinationView: View {
     let route: AppRoute
+    let dependencies: AppDependencies
 
     var body: some View {
         switch route {
-        case let .movieList(_, genreName):
-            // TEMPORARY: replaced when the movie list screen is built
+        case let .movieList(genreID, genreName):
+            if let repository = dependencies.repository {
+                MovieListBuilder.build(
+                    repository: repository,
+                    navigator: dependencies.navigator,
+                    genreID: genreID,
+                    genreName: genreName
+                )
+            } else {
+                ErrorStateView(
+                    title: "Configuration required",
+                    message: dependencies.configurationMessage ?? "Add a TMDB access token to Secrets.plist."
+                )
+            }
+        case let .movieDetail(movieID):
+            // TEMPORARY: replaced when the movie detail screen is built
             ContentUnavailableView(
-                "Movies coming soon",
+                "Movie details coming soon",
                 systemImage: "film",
-                description: Text("The movie list for \(genreName) is coming soon.")
+                description: Text("Details for movie \(movieID) are coming soon.")
             )
-            .navigationTitle(genreName)
+            .navigationTitle("Movie")
         }
     }
 }
 
 #Preview {
-    AppRouteDestinationView(route: .movieList(genreID: 28, genreName: "Action"))
+    AppRouteDestinationView(
+        route: .movieList(genreID: 28, genreName: "Action"),
+        dependencies: AppDependencies()
+    )
 }

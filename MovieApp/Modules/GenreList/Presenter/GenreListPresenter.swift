@@ -55,7 +55,7 @@ final class GenreListPresenter {
                 state = .content(genres: loaded.value, isFromCache: loaded.isFromCache)
             }
         } catch {
-            if Self.isCancellation(error) {
+            if PresentationErrorMessage.isCancellation(error) {
                 hasLoaded = false
                 if case let .refreshing(genres, isFromCache) = state {
                     state = genres.isEmpty
@@ -67,36 +67,7 @@ final class GenreListPresenter {
                 return
             }
 
-            state = .error(message: Self.message(for: error))
-        }
-    }
-
-    private static func isCancellation(_ error: Error) -> Bool {
-        if error is CancellationError { return true }
-        guard let networkError = error as? NetworkError else { return false }
-        return networkError == .cancelled
-    }
-
-    private static func message(for error: Error) -> String {
-        guard let networkError = error as? NetworkError else {
-            return "Something went wrong. Please try again."
-        }
-
-        switch networkError {
-        case .unauthorized:
-            return "Your TMDB token is not authorized."
-        case .notFound:
-            return "The requested content was not found."
-        case .rateLimited:
-            return "Too many requests. Please try again later."
-        case .serverError:
-            return "The server is unavailable. Please try again later."
-        case .notConnected:
-            return "No internet connection. Check your connection and try again."
-        case .decodingFailed, .invalidResponse:
-            return "The server returned an unexpected response."
-        case .cancelled, .invalidURL, .transport, .httpStatus:
-            return "Something went wrong. Please try again."
+            state = .error(message: PresentationErrorMessage.message(for: error))
         }
     }
 }

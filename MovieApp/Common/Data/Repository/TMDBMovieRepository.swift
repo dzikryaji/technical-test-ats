@@ -35,4 +35,52 @@ struct TMDBMovieRepository: MovieRepository {
             throw error
         }
     }
+
+    func movies(genreID: Int, page: Int, forceRefresh: Bool) async throws -> Page<Movie> {
+        if forceRefresh {
+            try? await cache.clearMoviePages(genreID: genreID)
+        }
+
+        let cached = try? await cache.movies(genreID: genreID, page: page)
+        let policy = CachePolicy.default
+        if let cached, !forceRefresh,
+           policy.isFresh(fetchedAt: cached.fetchedAt, now: now(), timeToLive: policy.discoverTimeToLive) {
+            return Page(
+                items: cached.movies,
+                page: page,
+                totalPages: cached.totalPages,
+                isFromCache: false
+            )
+        }
+
+        do {
+            let response: PagedResponseDTO<MovieDTO> = try await apiClient.get(
+                TMDBEndpoint.discover(genreID: genreID, page: page).endpoint
+            )
+            let movies = MovieMapper.map(response.results)
+            try? await cache.saveMovies(
+                movies,
+                genreID: genreID,
+                page: page,
+                totalPages: response.totalPages,
+                fetchedAt: now()
+            )
+            return Page(
+                items: movies,
+                page: response.page,
+                totalPages: response.totalPages,
+                isFromCache: false
+            )
+        } catch {
+            if let cached {
+                return Page(
+                    items: cached.movies,
+                    page: page,
+                    totalPages: cached.totalPages,
+                    isFromCache: true
+                )
+            }
+            throw error
+        }
+    }
 }

@@ -32,9 +32,20 @@ actor MockMovieCache: MovieCache {
     private var stored: CachedGenres?
     private var saves: [CachedGenres] = []
     private var saveError: Error?
+    private var moviePages: [String: CachedMovies] = [:]
+    private var movieSaves: [CachedMovies] = []
+    private var clearedGenreIDs: [Int] = []
 
-    init(cached: CachedGenres? = nil) {
+    init(
+        cached: CachedGenres? = nil,
+        cachedMovies: CachedMovies? = nil,
+        cachedGenreID: Int = 28,
+        cachedPage: Int = 1
+    ) {
         stored = cached
+        if let cachedMovies {
+            moviePages[CachedPageRecord.key(genreID: cachedGenreID, page: cachedPage)] = cachedMovies
+        }
     }
 
     func setSaveError(_ error: Error?) {
@@ -55,8 +66,42 @@ actor MockMovieCache: MovieCache {
         saves.append(record)
     }
 
+    func movies(genreID: Int, page: Int) async throws -> CachedMovies? {
+        moviePages[CachedPageRecord.key(genreID: genreID, page: page)]
+    }
+
+    func saveMovies(
+        _ movies: [Movie],
+        genreID: Int,
+        page: Int,
+        totalPages: Int,
+        fetchedAt: Date
+    ) async throws {
+        if let saveError {
+            throw saveError
+        }
+
+        let record = CachedMovies(movies: movies, totalPages: totalPages, fetchedAt: fetchedAt)
+        moviePages[CachedPageRecord.key(genreID: genreID, page: page)] = record
+        movieSaves.append(record)
+    }
+
+    func clearMoviePages(genreID: Int) async throws {
+        clearedGenreIDs.append(genreID)
+        let prefix = "discover:\(genreID):"
+        moviePages = moviePages.filter { !$0.key.hasPrefix(prefix) }
+    }
+
     func savedRecords() -> [CachedGenres] {
         saves
+    }
+
+    func savedMoviePages() -> [CachedMovies] {
+        movieSaves
+    }
+
+    func clearedGenres() -> [Int] {
+        clearedGenreIDs
     }
 }
 
@@ -92,5 +137,39 @@ final class SpyRouter: GenreListRouterProtocol {
     func showMovieList(genreID: Int, genreName: String) {
         shownRoutes.append((genreID: genreID, genreName: genreName))
         onShow?(genreID, genreName)
+    }
+}
+
+actor MockMovieListInteractor: MovieListInteractorProtocol {
+    private var results: [Result<Page<Movie>, Error>]
+    private var requests: [(genreID: Int, page: Int, forceRefresh: Bool)] = []
+
+    init(results: [Result<Page<Movie>, Error>]) {
+        precondition(!results.isEmpty)
+        self.results = results
+    }
+
+    func movies(genreID: Int, page: Int, forceRefresh: Bool) async throws -> Page<Movie> {
+        requests.append((genreID: genreID, page: page, forceRefresh: forceRefresh))
+        let result = results.count == 1 ? results[0] : results.removeFirst()
+        return try result.get()
+    }
+
+    func callCount() -> Int {
+        requests.count
+    }
+
+    func request(at index: Int) -> (genreID: Int, page: Int, forceRefresh: Bool)? {
+        guard requests.indices.contains(index) else { return nil }
+        return requests[index]
+    }
+}
+
+@MainActor
+final class SpyMovieListRouter: MovieListRouterProtocol {
+    private(set) var shownMovieIDs: [Int] = []
+
+    func showMovieDetail(movieID: Int) {
+        shownMovieIDs.append(movieID)
     }
 }

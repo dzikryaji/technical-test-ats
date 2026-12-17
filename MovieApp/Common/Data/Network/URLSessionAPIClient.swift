@@ -24,9 +24,12 @@ struct URLSessionAPIClient: APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
+            if error.code == .cancelled {
+                throw CancellationError()
+            }
             throw Self.networkError(for: error)
-        } catch is CancellationError {
-            throw NetworkError.cancelled
+        } catch let error as CancellationError {
+            throw error
         } catch {
             throw NetworkError.transport
         }
@@ -80,8 +83,6 @@ struct URLSessionAPIClient: APIClient {
         switch error.code {
         case .notConnectedToInternet, .networkConnectionLost:
             .notConnected
-        case .cancelled:
-            .cancelled
         default:
             .transport
         }

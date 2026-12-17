@@ -1,0 +1,70 @@
+import SwiftUI
+
+struct MovieListContent: View {
+    let movies: [Movie]
+    let footer: PaginationFooter
+    let isFromCache: Bool
+    let isRefreshing: Bool
+    let onSelect: (Movie) -> Void
+    let onRefresh: () async -> Void
+    let onLoadNext: () async -> Void
+    let onRetry: () async -> Void
+
+    var body: some View {
+        List {
+            if isFromCache {
+                OfflineBanner()
+            }
+
+            ForEach(movies) { movie in
+                Button {
+                    onSelect(movie)
+                } label: {
+                    MovieRowView(movie: movie)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(movie.title)
+                .accessibilityHint("Shows movie details")
+            }
+
+            MovieListFooterView(
+                footer: footer,
+                onLoadNext: onLoadNext,
+                onRetry: onRetry
+            )
+        }
+        .listStyle(.plain)
+        .refreshable {
+            await onRefresh()
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isRefreshing {
+                ProgressView()
+                    .padding(.vertical, 8)
+                    .accessibilityLabel("Refreshing movies")
+            }
+        }
+    }
+}
+
+#Preview {
+    MovieListContent(
+        movies: [
+            Movie(
+                id: 1,
+                title: "Mad Max: Fury Road",
+                posterPath: nil,
+                releaseDate: "2015-05-15",
+                voteAverage: 8.1,
+                overview: "A story of survival."
+            ),
+        ],
+        footer: .end,
+        isFromCache: true,
+        isRefreshing: false,
+        onSelect: { _ in },
+        onRefresh: {},
+        onLoadNext: {},
+        onRetry: {}
+    )
+}

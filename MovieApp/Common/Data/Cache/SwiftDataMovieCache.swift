@@ -25,4 +25,86 @@ actor SwiftDataMovieCache: MovieCache {
 
         try modelContext.save()
     }
+
+    func movies(genreID: Int, page: Int) async throws -> CachedMovies? {
+        let key = CachedPageRecord.key(genreID: genreID, page: page)
+        let recordDescriptor = FetchDescriptor<CachedPageRecord>(
+            predicate: #Predicate { $0.key == key }
+        )
+        guard let record = try modelContext.fetch(recordDescriptor).first else {
+            return nil
+        }
+
+        let rows = try modelContext.fetch(FetchDescriptor<CachedMovie>())
+        let rowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let movies = record.movieIDs.compactMap { rowsByID[$0] }.map { row in
+            Movie(
+                id: row.id,
+                title: row.title,
+                posterPath: row.posterPath,
+                releaseDate: row.releaseDate,
+                voteAverage: row.voteAverage,
+                overview: row.overview
+            )
+        }
+
+        return CachedMovies(
+            movies: movies,
+            totalPages: record.totalPages,
+            fetchedAt: record.fetchedAt
+        )
+    }
+
+    func saveMovies(
+        _ movies: [Movie],
+        genreID: Int,
+        page: Int,
+        totalPages: Int,
+        fetchedAt: Date
+    ) async throws {
+        let ids = Set(movies.map(\.id))
+        let movieDescriptor = FetchDescriptor<CachedMovie>(
+            predicate: #Predicate { ids.contains($0.id) }
+        )
+        let existing = Dictionary(
+            uniqueKeysWithValues: try modelContext.fetch(movieDescriptor).map { ($0.id, $0) }
+        )
+
+        for movie in movies {
+            if let row = existing[movie.id] {
+                row.update(with: movie, fetchedAt: fetchedAt)
+            } else {
+                modelContext.insert(CachedMovie(movie: movie, fetchedAt: fetchedAt))
+            }
+        }
+
+        let key = CachedPageRecord.key(genreID: genreID, page: page)
+        let recordDescriptor = FetchDescriptor<CachedPageRecord>(
+            predicate: #Predicate { $0.key == key }
+        )
+        for record in try modelContext.fetch(recordDescriptor) {
+            modelContext.delete(record)
+        }
+        modelContext.insert(
+            CachedPageRecord(
+                key: key,
+                genreID: genreID,
+                movieIDs: movies.map(\.id),
+                totalPages: totalPages,
+                fetchedAt: fetchedAt
+            )
+        )
+
+        try modelContext.save()
+    }
+
+    func clearMoviePages(genreID: Int) async throws {
+        let descriptor = FetchDescriptor<CachedPageRecord>(
+            predicate: #Predicate { $0.genreID == genreID }
+        )
+        for record in try modelContext.fetch(descriptor) {
+            modelContext.delete(record)
+        }
+        try modelContext.save()
+    }
 }

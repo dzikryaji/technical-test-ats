@@ -17,7 +17,7 @@ final class MovieAppUITests: XCTestCase {
     }
 
     @MainActor
-    func testTappingGenreShowsPlaceholder() {
+    func testTappingGenreShowsMovieList() {
         let app = XCUIApplication()
         app.launchArguments = ["-UITesting"]
         app.launch()
@@ -26,19 +26,20 @@ final class MovieAppUITests: XCTestCase {
         XCTAssertTrue(action.waitForExistence(timeout: 10))
         action.tap()
 
-        XCTAssertTrue(app.staticTexts["Movies coming soon"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Interstellar"].exists)
     }
 
     @MainActor
     func testGenreListKeepsStateAfterNavigationReturn() {
         let app = XCUIApplication()
-        app.launchArguments = ["-UITestingSuccessThenFailure"]
+        app.launchArguments = ["-UITesting"]
         app.launch()
 
         let action = app.buttons["Action"]
         XCTAssertTrue(action.waitForExistence(timeout: 10))
         action.tap()
-        XCTAssertTrue(app.staticTexts["Movies coming soon"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Action"].waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -70,5 +71,55 @@ final class MovieAppUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Action"].exists)
+    }
+
+    @MainActor
+    func testMovieListShowsErrorWhenDiscoverFails() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingMovieListFailure"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        action.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["The server is unavailable. Please try again later."]
+                .waitForExistence(timeout: 10)
+        )
+    }
+
+    @MainActor
+    func testMovieListRetryShowsMovies() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingMovieListFailFirst"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        action.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["The server is unavailable. Please try again later."]
+                .waitForExistence(timeout: 10)
+        )
+
+        app.buttons["Try again"].tap()
+
+        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testOfflineMovieListShowsBanner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingOffline"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        action.tap()
+
+        XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mad Max: Fury Road"].exists)
     }
 }
