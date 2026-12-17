@@ -1,0 +1,96 @@
+import Foundation
+@testable import MovieApp
+
+actor MockAPIClient: APIClient {
+    private let result: Result<Any, Error>
+    private var endpoints: [Endpoint] = []
+
+    init(result: Result<Any, Error>) {
+        self.result = result
+    }
+
+    func get<T: Decodable & Sendable>(_ endpoint: Endpoint) async throws -> T {
+        endpoints.append(endpoint)
+
+        switch result {
+        case let .success(value):
+            guard let typed = value as? T else {
+                throw NetworkError.decodingFailed
+            }
+            return typed
+        case let .failure(error):
+            throw error
+        }
+    }
+
+    func requestCount() -> Int {
+        endpoints.count
+    }
+}
+
+actor MockMovieCache: MovieCache {
+    private var stored: CachedGenres?
+    private var saves: [CachedGenres] = []
+    private var saveError: Error?
+
+    init(cached: CachedGenres? = nil) {
+        stored = cached
+    }
+
+    func setSaveError(_ error: Error?) {
+        saveError = error
+    }
+
+    func genres() async throws -> CachedGenres? {
+        stored
+    }
+
+    func saveGenres(_ genres: [Genre], fetchedAt: Date) async throws {
+        if let saveError {
+            throw saveError
+        }
+
+        let record = CachedGenres(genres: genres, fetchedAt: fetchedAt)
+        stored = record
+        saves.append(record)
+    }
+
+    func savedRecords() -> [CachedGenres] {
+        saves
+    }
+}
+
+actor MockInteractor: GenreListInteractorProtocol {
+    private var results: [Result<Loaded<[Genre]>, Error>]
+    private var count = 0
+
+    init(result: Result<Loaded<[Genre]>, Error>) {
+        results = [result]
+    }
+
+    init(results: [Result<Loaded<[Genre]>, Error>]) {
+        precondition(!results.isEmpty)
+        self.results = results
+    }
+
+    func fetchGenres() async throws -> Loaded<[Genre]> {
+        count += 1
+        let result = results.count == 1 ? results[0] : results.removeFirst()
+        return try result.get()
+    }
+
+    func fetchCount() -> Int {
+        count
+    }
+}
+
+@MainActor
+final class SpyRouter: GenreListRouterProtocol {
+    private(set) var shownRoutes: [(genreID: Int, genreName: String)] = []
+    var onShow: ((Int, String) -> Void)?
+
+    func showMovieList(genreID: Int, genreName: String) {
+        shownRoutes.append((genreID: genreID, genreName: genreName))
+        onShow?(genreID, genreName)
+    }
+}
