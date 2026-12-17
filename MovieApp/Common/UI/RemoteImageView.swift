@@ -6,7 +6,7 @@ struct RemoteImageView: View {
 
     var body: some View {
         Group {
-            if let path, let url = imageURL(for: path) {
+            if let url = Self.imageURL(path: path, size: size) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .empty:
@@ -30,8 +30,9 @@ struct RemoteImageView: View {
             .foregroundStyle(.secondary)
     }
 
-    private func imageURL(for path: String) -> URL? {
-        URL(string: "https://image.tmdb.org/t/p/\(size)\(path)")
+    static func imageURL(path: String?, size: String) -> URL? {
+        guard let path else { return nil }
+        return URL(string: "https://image.tmdb.org/t/p/\(size)\(path)")
     }
 }
 

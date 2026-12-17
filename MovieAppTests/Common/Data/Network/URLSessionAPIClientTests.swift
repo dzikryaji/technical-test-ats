@@ -115,4 +115,42 @@ struct URLSessionAPIClientTests {
         let session = URLSession(configuration: configuration)
         return URLSessionAPIClient(baseURL: baseURL, accessToken: "test-token", session: session)
     }
+
+    @Test
+    func mapsMalformedJSONForGenres() async throws {
+        try await expectDecodingFailure(endpoint: TMDBEndpoint.genres.endpoint, as: GenreResponseDTO.self)
+    }
+
+    @Test
+    func mapsMalformedJSONForDiscoverMovies() async throws {
+        try await expectDecodingFailure(endpoint: TMDBEndpoint.discover(genreID: 1, page: 1).endpoint, as: PagedResponseDTO<MovieDTO>.self)
+    }
+
+    @Test
+    func mapsMalformedJSONForMovieDetail() async throws {
+        try await expectDecodingFailure(endpoint: TMDBEndpoint.movieDetail(id: 1).endpoint, as: MovieDetailDTO.self)
+    }
+
+    @Test
+    func mapsMalformedJSONForReviews() async throws {
+        try await expectDecodingFailure(endpoint: TMDBEndpoint.reviews(movieID: 1, page: 1).endpoint, as: PagedResponseDTO<ReviewDTO>.self)
+    }
+
+    @Test
+    func mapsMalformedJSONForVideos() async throws {
+        try await expectDecodingFailure(endpoint: TMDBEndpoint.videos(movieID: 1).endpoint, as: VideoResponseDTO.self)
+    }
+
+    private func expectDecodingFailure<T: Decodable & Sendable>(endpoint: Endpoint, as type: T.Type) async throws {
+        MockURLProtocol.handler = { request in
+            let response = try MockURLProtocol.response(for: request, statusCode: 200)
+            return (response, Data(#"{"unexpected":true}"#.utf8))
+        }
+
+        let client = try makeClient()
+
+        await #expect(throws: NetworkError.decodingFailed) {
+            let _: T = try await client.get(endpoint)
+        }
+    }
 }

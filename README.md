@@ -177,11 +177,24 @@ Time to live values:
 - Discover movie pages: 1 hour
 - Movie details, reviews, and videos: 24 hours
 
-Pull to refresh on the movie list clears cached movie pages for that genre before fetching page 1. Cached records older than 30 days are evicted at launch.
+Pull to refresh on the movie list clears cached movie pages for that genre before fetching page 1. Cached records older than 30 days are evicted at launch. Records must outlive their TTL so stale fallback works offline.
 
 ## Networking
 
 Networking uses `URLSession` with async/await. Responses are decoded with `JSONDecoder` using snake case conversion. The TMDB bearer token is read from `Secrets.plist` at runtime.
+
+## Test coverage
+
+Measured with Xcode code coverage (`xcodebuild test -enableCodeCoverage YES`, unit tests only):
+
+| Layer | Coverage |
+|---|---:|
+| Presenters | 93.87% (291/310) |
+| Interactors | 100.00% (51/51) |
+| Repository (`TMDBMovieRepository`) | 100.00% (164/164) |
+| Cache (`SwiftDataMovieCache` + models/policy) | 98.82% (420/425) |
+| Mappers | 95.83% (92/96) |
+| `PaginationTracker` | 100.00% (49/49) |
 
 ## Known limitations
 

@@ -320,3 +320,32 @@ final class SpyTrailerPlayerRouter: TrailerPlayerRouterProtocol {
         openedURLs.append(url)
     }
 }
+
+actor StubMovieRepository: MovieRepository {
+    private var genresResult: Result<Loaded<[Genre]>, Error> = .success(Loaded(value: [], isFromCache: false))
+    private var moviesResult: Result<Page<Movie>, Error> = .success(Page(items: [], page: 1, totalPages: 0, isFromCache: false))
+    private var detailResult: Result<Loaded<MovieDetail>, Error> = .failure(NetworkError.notFound)
+    private var reviewsResult: Result<Page<Review>, Error> = .success(Page(items: [], page: 1, totalPages: 0, isFromCache: false))
+    private var videosResult: Result<Loaded<[Video]>, Error> = .success(Loaded(value: [], isFromCache: false))
+    private var lastMoviesCall: (Int, Int, Bool)?
+    private var lastReviewsCall: (Int, Int)?
+
+    func setMoviesResult(_ result: Result<Page<Movie>, Error>) { moviesResult = result }
+    func setDetailResult(_ result: Result<Loaded<MovieDetail>, Error>) { detailResult = result }
+    func setReviewsResult(_ result: Result<Page<Review>, Error>) { reviewsResult = result }
+    func setVideosResult(_ result: Result<Loaded<[Video]>, Error>) { videosResult = result }
+    func moviesCall() -> (Int, Int, Bool)? { lastMoviesCall }
+    func reviewsCall() -> (Int, Int)? { lastReviewsCall }
+
+    func genres() async throws -> Loaded<[Genre]> { try genresResult.get() }
+    func movies(genreID: Int, page: Int, forceRefresh: Bool) async throws -> Page<Movie> {
+        lastMoviesCall = (genreID, page, forceRefresh)
+        return try moviesResult.get()
+    }
+    func movieDetail(id: Int) async throws -> Loaded<MovieDetail> { try detailResult.get() }
+    func reviews(movieID: Int, page: Int) async throws -> Page<Review> {
+        lastReviewsCall = (movieID, page)
+        return try reviewsResult.get()
+    }
+    func videos(movieID: Int) async throws -> Loaded<[Video]> { try videosResult.get() }
+}
