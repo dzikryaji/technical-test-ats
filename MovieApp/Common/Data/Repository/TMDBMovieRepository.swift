@@ -110,4 +110,48 @@ struct TMDBMovieRepository: MovieRepository {
             throw error
         }
     }
+
+    func reviews(movieID: Int, page: Int) async throws -> Page<Review> {
+        let cached = try? await cache.reviews(movieID: movieID, page: page)
+        let policy = CachePolicy.default
+        if let cached,
+           policy.isFresh(fetchedAt: cached.fetchedAt, now: now(), timeToLive: policy.reviewTimeToLive) {
+            return Page(
+                items: cached.reviews,
+                page: page,
+                totalPages: cached.totalPages,
+                isFromCache: false
+            )
+        }
+
+        do {
+            let response: PagedResponseDTO<ReviewDTO> = try await apiClient.get(
+                TMDBEndpoint.reviews(movieID: movieID, page: page).endpoint
+            )
+            let reviews = ReviewMapper.map(response.results)
+            try? await cache.saveReviews(
+                reviews,
+                movieID: movieID,
+                page: page,
+                totalPages: response.totalPages,
+                fetchedAt: now()
+            )
+            return Page(
+                items: reviews,
+                page: response.page,
+                totalPages: response.totalPages,
+                isFromCache: false
+            )
+        } catch {
+            if let cached {
+                return Page(
+                    items: cached.reviews,
+                    page: page,
+                    totalPages: cached.totalPages,
+                    isFromCache: true
+                )
+            }
+            throw error
+        }
+    }
 }

@@ -178,4 +178,28 @@ final class MovieAppUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Showing saved data. Connect to refresh."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["An apocalyptic story of survival."].exists)
     }
+
+    @MainActor
+    func testMovieDetailShowsReviews() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-UITestingOpenReviews"]
+        app.launch()
+
+        let showMore = app.buttons["Show more"]
+        XCTAssertTrue(showMore.waitForExistence(timeout: 4))
+        showMore.tap()
+        XCTAssertTrue(app.buttons["Show less"].waitForExistence(timeout: 2))
+    }
+
+    @MainActor
+    func testReviewListShowsErrorWhenRequestFails() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingReviewListFailure", "-UITestingOpenReviews"]
+        app.launch()
+
+        XCTAssertTrue(
+            app.staticTexts["The server is unavailable. Please try again later."]
+                .waitForExistence(timeout: 4)
+        )
+    }
 }

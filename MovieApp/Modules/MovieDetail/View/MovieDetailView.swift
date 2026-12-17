@@ -9,15 +9,23 @@ struct MovieDetailView: View {
     }
 
     var body: some View {
-        MovieDetailStateView(state: presenter.state, onRetry: retry)
-            .navigationTitle(presenter.title)
-            .task {
-                await presenter.loadIfNeeded()
-            }
+        MovieDetailStateView(
+            state: presenter.state,
+            onRetry: retry,
+            onShowReviews: showReviews
+        )
+        .navigationTitle(presenter.title)
+        .task {
+            await presenter.loadIfNeeded()
+        }
     }
 
     private func retry() async {
         await presenter.retry()
+    }
+
+    private func showReviews() {
+        presenter.showReviews()
     }
 }
 

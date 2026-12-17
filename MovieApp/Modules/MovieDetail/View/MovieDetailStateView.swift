@@ -3,6 +3,7 @@ import SwiftUI
 struct MovieDetailStateView: View {
     let state: MovieDetailViewState
     let onRetry: () async -> Void
+    let onShowReviews: () -> Void
 
     var body: some View {
         switch state {
@@ -13,7 +14,8 @@ struct MovieDetailStateView: View {
                 detail: detail,
                 year: year,
                 runtime: runtime,
-                isFromCache: isFromCache
+                isFromCache: isFromCache,
+                onShowReviews: onShowReviews
             )
         case let .error(message):
             ErrorStateView(
@@ -26,5 +28,5 @@ struct MovieDetailStateView: View {
 }
 
 #Preview {
-    MovieDetailStateView(state: .loading, onRetry: {})
+    MovieDetailStateView(state: .loading, onRetry: {}, onShowReviews: {})
 }

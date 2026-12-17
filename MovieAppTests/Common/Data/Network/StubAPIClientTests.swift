@@ -109,6 +109,29 @@ struct StubAPIClientTests {
     }
 
     @Test
+    func decodesReviewsEndpoint() async throws {
+        let client = StubAPIClient(mode: .online)
+
+        let response: PagedResponseDTO<ReviewDTO> = try await client.get(
+            TMDBEndpoint.reviews(movieID: 76341, page: 1).endpoint
+        )
+
+        #expect(response.results.count == 1)
+        #expect(response.results.first?.author == "Goddard")
+    }
+
+    @Test
+    func reviewListFailureThrowsForReviews() async throws {
+        let client = StubAPIClient(mode: .reviewListFailure)
+
+        await #expect(throws: NetworkError.serverError) {
+            let _: PagedResponseDTO<ReviewDTO> = try await client.get(
+                TMDBEndpoint.reviews(movieID: 76341, page: 1).endpoint
+            )
+        }
+    }
+
+    @Test
     func unsupportedEndpointThrows() async throws {
         let client = StubAPIClient(mode: .online)
         let endpoint = Endpoint(path: "/unsupported")

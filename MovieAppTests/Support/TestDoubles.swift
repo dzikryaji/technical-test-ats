@@ -37,6 +37,8 @@ actor MockMovieCache: MovieCache {
     private var clearedGenreIDs: [Int] = []
     private var cachedDetail: CachedDetail?
     private var detailSaves: [MovieDetail] = []
+    private var reviewPages: [String: CachedReviews] = [:]
+    private var reviewSaves: [CachedReviews] = []
 
     init(
         cached: CachedGenres? = nil,
@@ -124,6 +126,30 @@ actor MockMovieCache: MovieCache {
 
     func savedMovieDetails() -> [MovieDetail] {
         detailSaves
+    }
+
+    func reviews(movieID: Int, page: Int) async throws -> CachedReviews? {
+        reviewPages[CachedReviewPageRecord.key(movieID: movieID, page: page)]
+    }
+
+    func saveReviews(
+        _ reviews: [Review],
+        movieID: Int,
+        page: Int,
+        totalPages: Int,
+        fetchedAt: Date
+    ) async throws {
+        if let saveError {
+            throw saveError
+        }
+
+        let record = CachedReviews(reviews: reviews, totalPages: totalPages, fetchedAt: fetchedAt)
+        reviewPages[CachedReviewPageRecord.key(movieID: movieID, page: page)] = record
+        reviewSaves.append(record)
+    }
+
+    func savedReviewPages() -> [CachedReviews] {
+        reviewSaves
     }
 }
 
@@ -222,5 +248,25 @@ final class SpyMovieDetailRouter: MovieDetailRouterProtocol {
 
     func showReviews(movieID: Int) {
         shownReviewMovieIDs.append(movieID)
+    }
+}
+
+actor MockReviewListInteractor: ReviewListInteractorProtocol {
+    private var results: [Result<Page<Review>, Error>]
+    private var count = 0
+
+    init(results: [Result<Page<Review>, Error>]) {
+        precondition(!results.isEmpty)
+        self.results = results
+    }
+
+    func reviews(movieID: Int, page: Int) async throws -> Page<Review> {
+        count += 1
+        let result = results.count == 1 ? results[0] : results.removeFirst()
+        return try result.get()
+    }
+
+    func callCount() -> Int {
+        count
     }
 }

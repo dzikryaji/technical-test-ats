@@ -143,4 +143,71 @@ actor SwiftDataMovieCache: MovieCache {
         }
         try modelContext.save()
     }
+
+    func reviews(movieID: Int, page: Int) async throws -> CachedReviews? {
+        let key = CachedReviewPageRecord.key(movieID: movieID, page: page)
+        let recordDescriptor = FetchDescriptor<CachedReviewPageRecord>(
+            predicate: #Predicate { $0.key == key }
+        )
+        guard let record = try modelContext.fetch(recordDescriptor).first else {
+            return nil
+        }
+
+        let rows = try modelContext.fetch(FetchDescriptor<CachedReview>())
+        let rowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let reviews = record.reviewIDs.compactMap { rowsByID[$0] }.map { row in
+            Review(
+                id: row.id,
+                author: row.author,
+                content: row.content,
+                avatarURL: row.avatarURLString.flatMap(URL.init(string:)),
+                createdAt: row.createdAt
+            )
+        }
+
+        return CachedReviews(reviews: reviews, totalPages: record.totalPages, fetchedAt: record.fetchedAt)
+    }
+
+    func saveReviews(
+        _ reviews: [Review],
+        movieID: Int,
+        page: Int,
+        totalPages: Int,
+        fetchedAt: Date
+    ) async throws {
+        let ids = Set(reviews.map(\.id))
+        let reviewDescriptor = FetchDescriptor<CachedReview>(
+            predicate: #Predicate { ids.contains($0.id) }
+        )
+        let existing = Dictionary(
+            uniqueKeysWithValues: try modelContext.fetch(reviewDescriptor).map { ($0.id, $0) }
+        )
+
+        for review in reviews {
+            if let row = existing[review.id] {
+                row.update(with: review, fetchedAt: fetchedAt)
+            } else {
+                modelContext.insert(CachedReview(review: review, fetchedAt: fetchedAt))
+            }
+        }
+
+        let key = CachedReviewPageRecord.key(movieID: movieID, page: page)
+        let recordDescriptor = FetchDescriptor<CachedReviewPageRecord>(
+            predicate: #Predicate { $0.key == key }
+        )
+        for record in try modelContext.fetch(recordDescriptor) {
+            modelContext.delete(record)
+        }
+        modelContext.insert(
+            CachedReviewPageRecord(
+                key: key,
+                movieID: movieID,
+                reviewIDs: reviews.map(\.id),
+                totalPages: totalPages,
+                fetchedAt: fetchedAt
+            )
+        )
+
+        try modelContext.save()
+    }
 }

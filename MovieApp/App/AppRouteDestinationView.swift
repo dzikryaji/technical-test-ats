@@ -34,13 +34,14 @@ struct AppRouteDestinationView: View {
                 )
             }
         case let .reviews(movieID):
-            // TEMPORARY: replaced when the review list screen is built
-            ContentUnavailableView(
-                "Reviews coming soon",
-                systemImage: "text.bubble",
-                description: Text("Reviews for movie \(movieID) are coming soon.")
-            )
-            .navigationTitle("Reviews")
+            if let repository = dependencies.repository {
+                ReviewListBuilder.build(repository: repository, movieID: movieID)
+            } else {
+                ErrorStateView(
+                    title: "Configuration required",
+                    message: dependencies.configurationMessage ?? "Add a TMDB access token to Secrets.plist."
+                )
+            }
         }
     }
 }

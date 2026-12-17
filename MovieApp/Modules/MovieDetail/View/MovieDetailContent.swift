@@ -5,6 +5,7 @@ struct MovieDetailContent: View {
     let year: String
     let runtime: String
     let isFromCache: Bool
+    let onShowReviews: () -> Void
 
     var body: some View {
         ScrollView {
@@ -78,6 +79,10 @@ struct MovieDetailContent: View {
                     Text(detail.overview)
                         .font(.body)
                 }
+
+                Button("Read reviews", systemImage: "text.bubble", action: onShowReviews)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel("Read reviews")
             }
             .padding()
         }
@@ -89,6 +94,7 @@ struct MovieDetailContent: View {
         detail: PreviewMovieDetailInteractor.detail,
         year: "2015",
         runtime: "2h 0m",
-        isFromCache: false
+        isFromCache: false,
+        onShowReviews: {}
     )
 }

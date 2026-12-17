@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+@testable import MovieApp
+
+@MainActor
+struct ReviewListPresenterTests {
+    private let first = Review(
+        id: "r1",
+        author: "First",
+        content: "First review",
+        avatarURL: nil,
+        createdAt: "2018-06-09T17:51:53.359Z"
+    )
+    private let second = Review(
+        id: "r2",
+        author: "Second",
+        content: "Second review",
+        avatarURL: nil,
+        createdAt: "2018-07-05T13:22:41.754Z"
+    )
+
+    @Test
+    func loadsFirstPage() async {
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+
+        await presenter.loadIfNeeded()
+        await presenter.loadIfNeeded()
+
+        #expect(
+            presenter.state == .content(
+                reviews: [first],
+                footer: .none,
+                isFromCache: false
+            )
+        )
+        #expect(await interactor.callCount() == 1)
+    }
+
+    @Test
+    func appendsNextPageAndStopsAtEnd() async {
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 2, isFromCache: false)),
+            .success(Page(items: [second], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+
+        await presenter.loadIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+
+        #expect(
+            presenter.state == .content(
+                reviews: [first, second],
+                footer: .end,
+                isFromCache: false
+            )
+        )
+        #expect(await interactor.callCount() == 2)
+    }
+
+    @Test
+    func emptyReviewsShowsEmptyState() async {
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: [], page: 1, totalPages: 0, isFromCache: false)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+
+        await presenter.loadIfNeeded()
+
+        #expect(presenter.state == .empty(isFromCache: false))
+    }
+
+    @Test
+    func pageErrorShowsRetryAndRecovers() async {
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 2, isFromCache: false)),
+            .failure(NetworkError.serverError),
+            .success(Page(items: [second], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+
+        await presenter.loadIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+
+        #expect(
+            presenter.state == .content(
+                reviews: [first],
+                footer: .retry,
+                isFromCache: false
+            )
+        )
+
+        await presenter.retry()
+        #expect(
+            presenter.state == .content(
+                reviews: [first, second],
+                footer: .end,
+                isFromCache: false
+            )
+        )
+    }
+
+    @Test
+    func firstPageFailureShowsError() async {
+        let interactor = MockReviewListInteractor(results: [
+            .failure(NetworkError.notConnected),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor)
+
+        await presenter.loadIfNeeded()
+
+        #expect(
+            presenter.state == .error(
+                message: "No internet connection. Check your connection and try again."
+            )
+        )
+    }
+}

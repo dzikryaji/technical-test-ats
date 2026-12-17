@@ -35,6 +35,10 @@ final class MovieDetailPresenter {
         await load(showLoading: true)
     }
 
+    func showReviews() {
+        router.showReviews(movieID: movieID)
+    }
+
     private func load(showLoading: Bool) async {
         if showLoading || !hasLoaded {
             state = .loading

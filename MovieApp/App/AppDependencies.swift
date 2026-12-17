@@ -13,6 +13,13 @@ final class AppDependencies {
         URLCache.shared = URLCache(memoryCapacity: 50 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024)
 
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-UITestingOpenReviews") {
+            navigator.path = [
+                .movieList(genreID: 28, genreName: "Action"),
+                .movieDetail(movieID: 76341),
+                .reviews(movieID: 76341),
+            ]
+        }
         let isUITesting = arguments.contains("-UITesting")
         let isUITestingOffline = arguments.contains("-UITestingOffline")
         let isSuccessThenFailure = arguments.contains("-UITestingSuccessThenFailure")
@@ -20,8 +27,9 @@ final class AppDependencies {
         let isMovieListFailure = arguments.contains("-UITestingMovieListFailure")
         let isMovieListFailFirst = arguments.contains("-UITestingMovieListFailFirst")
         let isMovieDetailFailure = arguments.contains("-UITestingMovieDetailFailure")
+        let isReviewListFailure = arguments.contains("-UITestingReviewListFailure")
         let isTesting = isUITesting || isUITestingOffline || isSuccessThenFailure
-            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure
+            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure
 
         do {
             let container = try Self.makeContainer(inMemory: isTesting)
@@ -38,7 +46,8 @@ final class AppDependencies {
                 isFailureThenSuccess: isFailureThenSuccess,
                 isMovieListFailure: isMovieListFailure,
                 isMovieListFailFirst: isMovieListFailFirst,
-                isMovieDetailFailure: isMovieDetailFailure
+                isMovieDetailFailure: isMovieDetailFailure,
+                isReviewListFailure: isReviewListFailure
             )
             repository = TMDBMovieRepository(apiClient: apiClient, cache: cache)
             configurationMessage = nil
@@ -55,10 +64,11 @@ final class AppDependencies {
         isFailureThenSuccess: Bool,
         isMovieListFailure: Bool,
         isMovieListFailFirst: Bool,
-        isMovieDetailFailure: Bool
+        isMovieDetailFailure: Bool,
+        isReviewListFailure: Bool
     ) throws -> APIClient {
         if isUITesting || isUITestingOffline || isSuccessThenFailure || isFailureThenSuccess
-            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure {
+            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure {
 #if DEBUG
             let mode: StubAPIClient.Mode
             if isUITestingOffline {
@@ -69,6 +79,8 @@ final class AppDependencies {
                 mode = .movieListFailFirst
             } else if isMovieDetailFailure {
                 mode = .movieDetailFailure
+            } else if isReviewListFailure {
+                mode = .reviewListFailure
             } else if isFailureThenSuccess {
                 mode = .failureThenSuccess
             } else if isSuccessThenFailure {
@@ -95,6 +107,8 @@ final class AppDependencies {
             CachedMovie.self,
             CachedPageRecord.self,
             CachedMovieDetail.self,
+            CachedReview.self,
+            CachedReviewPageRecord.self,
         ])
 
         let configuration: ModelConfiguration
@@ -171,6 +185,24 @@ final class AppDependencies {
             overview: "An apocalyptic story of survival."
         )
         context.insert(CachedMovieDetail(detail: detail, fetchedAt: fetchedAt))
+
+        let review = Review(
+            id: "5b1c13b9c3a36848f2026384",
+            author: "Goddard",
+            content: "Pretty awesome movie. It shows what one crazy person can convince other crazy people to do.",
+            avatarURL: nil,
+            createdAt: "2018-06-09T17:51:53.359Z"
+        )
+        context.insert(CachedReview(review: review, fetchedAt: fetchedAt))
+        context.insert(
+            CachedReviewPageRecord(
+                key: CachedReviewPageRecord.key(movieID: 76341, page: 1),
+                movieID: 76341,
+                reviewIDs: [review.id],
+                totalPages: 1,
+                fetchedAt: fetchedAt
+            )
+        )
 
         try? context.save()
     }
