@@ -30,7 +30,12 @@ struct MovieListContent: View {
                 }
             }
 
-            MovieListFooterView(footer: footer, onRetry: onRetry)
+            LoadMoreFooterView(
+                footer: footer,
+                loadingLabel: "Loading more movies",
+                failureLabel: "Could not load more movies.",
+                onRetry: onRetry
+            )
         }
         .listStyle(.plain)
         .refreshable {

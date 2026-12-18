@@ -22,8 +22,13 @@ struct ReviewListContent: View {
                     }
             }
 
-            ReviewListFooterView(footer: footer, onRetry: onRetry)
-                .listRowSeparator(.hidden)
+            LoadMoreFooterView(
+                footer: footer,
+                loadingLabel: "Loading more reviews",
+                failureLabel: "Could not load more reviews.",
+                onRetry: onRetry
+            )
+            .listRowSeparator(.hidden)
         }
         .listStyle(.plain)
     }

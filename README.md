@@ -187,16 +187,16 @@ Networking uses `URLSession` with async/await. Responses are decoded with `JSOND
 
 ## Test coverage
 
-Measured with Xcode code coverage (`xcodebuild test -enableCodeCoverage YES`, unit tests only):
+Measured with Xcode code coverage (`xcodebuild test -enableCodeCoverage YES`, unit tests only, 153 tests in 39 suites):
 
 | Layer | Coverage |
 |---|---:|
-| Presenters | 93.87% (291/310) |
+| Presenters | 95.71% (335/350) |
 | Interactors | 100.00% (51/51) |
 | Repository (`TMDBMovieRepository`) | 100.00% (164/164) |
 | Cache (`SwiftDataMovieCache` + models/policy) | 98.82% (420/425) |
 | Mappers | 95.83% (92/96) |
-| `PaginationTracker` | 100.00% (49/49) |
+| `PaginationTracker` | 100.00% (60/60) |
 
 ## Known limitations
 

@@ -1,7 +1,9 @@
 import SwiftUI
 
-struct MovieListFooterView: View {
+struct LoadMoreFooterView: View {
     let footer: PaginationFooter
+    let loadingLabel: String
+    let failureLabel: String
     let onRetry: () async -> Void
 
     var body: some View {
@@ -11,13 +13,13 @@ struct MovieListFooterView: View {
         case .loading:
             HStack(spacing: 8) {
                 ProgressView()
-                Text("Loading more movies")
+                Text(loadingLabel)
                     .font(.caption)
             }
             .padding(.vertical, 8)
         case .retry:
             VStack(spacing: 8) {
-                Text("Could not load more movies.")
+                Text(failureLabel)
                     .font(.caption)
                 Button("Try again", action: retry)
                     .buttonStyle(.bordered)
@@ -34,8 +36,4 @@ struct MovieListFooterView: View {
     private func retry() {
         Task { await onRetry() }
     }
-}
-
-#Preview {
-    MovieListFooterView(footer: .loading, onRetry: {})
 }
