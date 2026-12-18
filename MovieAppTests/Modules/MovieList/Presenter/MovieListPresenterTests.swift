@@ -227,7 +227,7 @@ struct MovieListPresenterTests {
         await presenter.loadNextPageIfNeeded()
 
         #expect(await interactor.callCount() == 2)
-        if case let .content(items, footer, _) = presenter.state {
+        if case let .content(items, footer, _, _) = presenter.state {
             #expect(items.count == 11)
             #expect(footer == .end)
         } else {
@@ -249,7 +249,7 @@ struct MovieListPresenterTests {
         await presenter.loadIfNeeded()
         await presenter.loadNextPageIfNeeded()
 
-        if case let .content(items, footer, _) = presenter.state {
+        if case let .content(items, footer, _, _) = presenter.state {
             #expect(items.count == 10)
             #expect(footer == .none)
         } else {
@@ -259,7 +259,7 @@ struct MovieListPresenterTests {
         presenter.rowAppeared(10)
         await presenter.loadNextPageIfNeeded()
 
-        if case let .content(items, footer, _) = presenter.state {
+        if case let .content(items, footer, _, _) = presenter.state {
             #expect(items.count == 11)
             #expect(footer == .end)
         } else {
@@ -287,6 +287,71 @@ struct MovieListPresenterTests {
 
         await presenter.retry()
         #expect(await interactor.callCount() == callsAfterFailure + 1)
+    }
+
+    @Test
+    func refreshFailureKeepsExistingContent() async {
+        let interactor = MockMovieListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 1, isFromCache: false)),
+            .failure(NetworkError.serverError),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(
+            presenter.state == .content(
+                movies: [first],
+                footer: .end,
+                isFromCache: false,
+                refreshErrorMessage: "The server is unavailable. Please try again later."
+            )
+        )
+        #expect(await interactor.callCount() == 2)
+    }
+
+    @Test
+    func cancelledRefreshLeavesNoError() async {
+        let interactor = MockMovieListInteractor(results: [
+            .success(Page(items: [first], page: 1, totalPages: 1, isFromCache: false)),
+            .failure(CancellationError()),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(
+            presenter.state == .content(
+                movies: [first],
+                footer: .end,
+                isFromCache: false,
+                refreshErrorMessage: nil
+            )
+        )
+    }
+
+    @Test
+    func secondRefreshDuringRunningRefreshMakesNoExtraCall() async {
+        let interactor = RecordingMovieListInteractor(
+            result: Page(items: [first], page: 1, totalPages: 1, isFromCache: false),
+            reenterRefresh: true
+        )
+        let presenter = makePresenter(interactor: interactor)
+        await interactor.setPresenter(presenter)
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(await interactor.callCount == 2)
+        #expect(
+            presenter.state == .content(
+                movies: [first],
+                footer: .end,
+                isFromCache: false
+            )
+        )
     }
 
     @Test
@@ -323,9 +388,11 @@ private actor RecordingMovieListInteractor: MovieListInteractorProtocol {
     private let observedBox = LockedBox<MovieListViewState?>(nil)
     private let forceBox = LockedBox<Bool?>(nil)
     private var count = 0
+    private let reenterRefresh: Bool
 
-    init(result: Page<Movie>) {
+    init(result: Page<Movie>, reenterRefresh: Bool = false) {
         resultBox = LockedBox(result)
+        self.reenterRefresh = reenterRefresh
     }
 
     func setPresenter(_ presenter: MovieListPresenter) {
@@ -340,11 +407,16 @@ private actor RecordingMovieListInteractor: MovieListInteractorProtocol {
         forceBox.value
     }
 
+    var callCount: Int { count }
+
     func movies(genreID: Int, page: Int, forceRefresh: Bool) async throws -> Page<Movie> {
         count += 1
         forceBox.value = forceRefresh
         if count == 2 {
             observedBox.value = await MainActor.run { presenterBox.value?.state }
+            if reenterRefresh, let presenter = presenterBox.value {
+                await presenter.refresh()
+            }
         }
         return resultBox.value
     }

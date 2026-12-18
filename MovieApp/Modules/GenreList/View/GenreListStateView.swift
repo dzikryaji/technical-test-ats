@@ -11,11 +11,12 @@ struct GenreListStateView: View {
         switch state {
         case .idle, .loading:
             LoadingView()
-        case let .content(genres, isFromCache):
+        case let .content(genres, isFromCache, refreshErrorMessage):
             GenreListContent(
                 genres: genres,
                 isFromCache: isFromCache,
                 isRefreshing: false,
+                refreshErrorMessage: refreshErrorMessage,
                 onSelect: onSelect,
                 onRefresh: onRefresh
             )
@@ -24,6 +25,7 @@ struct GenreListStateView: View {
                 genres: genres,
                 isFromCache: isFromCache,
                 isRefreshing: true,
+                refreshErrorMessage: nil,
                 onSelect: onSelect,
                 onRefresh: onRefresh
             )

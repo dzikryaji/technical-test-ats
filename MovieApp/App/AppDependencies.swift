@@ -110,9 +110,13 @@ final class AppDependencies {
         }
 
         let configuration = try AppConfig.load()
+        let sessionConfiguration = URLSessionConfiguration.default
+        sessionConfiguration.timeoutIntervalForRequest = 15
+        let session = URLSession(configuration: sessionConfiguration)
         return URLSessionAPIClient(
             baseURL: configuration.baseURL,
-            accessToken: configuration.accessToken
+            accessToken: configuration.accessToken,
+            session: session
         )
     }
 

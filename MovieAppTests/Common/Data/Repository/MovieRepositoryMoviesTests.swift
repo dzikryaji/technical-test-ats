@@ -118,7 +118,7 @@ struct MovieRepositoryMoviesTests {
     }
 
     @Test
-    func forceRefreshClearsGenrePagesBeforeFetching() async throws {
+    func forceRefreshClearsGenrePagesAfterSuccessfulFetch() async throws {
         let apiClient = MockAPIClient(result: .success(response))
         let cache = MockMovieCache()
         let repository = makeRepository(apiClient: apiClient, cache: cache)
@@ -128,6 +128,24 @@ struct MovieRepositoryMoviesTests {
         #expect(page.items.count == 1)
         #expect(await cache.clearedGenres() == [28])
         #expect(await apiClient.requestCount() == 1)
+    }
+
+    @Test
+    func forceRefreshFailureKeepsOldCachedPages() async throws {
+        let cached = CachedMovies(
+            movies: movies,
+            totalPages: 2,
+            fetchedAt: now.addingTimeInterval(-30 * 60)
+        )
+        let apiClient = MockAPIClient(result: .failure(NetworkError.serverError))
+        let cache = MockMovieCache(cachedMovies: cached)
+        let repository = makeRepository(apiClient: apiClient, cache: cache)
+
+        let page = try await repository.movies(genreID: 28, page: 1, forceRefresh: true)
+
+        #expect(page.items == movies)
+        #expect(page.isFromCache == true)
+        #expect(await cache.clearedGenres().isEmpty)
     }
 
     @Test

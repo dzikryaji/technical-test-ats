@@ -4,6 +4,7 @@ struct GenreListContent: View {
     let genres: [Genre]
     let isFromCache: Bool
     let isRefreshing: Bool
+    let refreshErrorMessage: String?
     let onSelect: (Genre) -> Void
     let onRefresh: () async -> Void
 
@@ -28,6 +29,9 @@ struct GenreListContent: View {
                         .padding(.vertical, 8)
                         .accessibilityLabel("Refreshing genres")
                 }
+                if let refreshErrorMessage {
+                    RefreshErrorBanner(message: refreshErrorMessage)
+                }
                 if isFromCache {
                     OfflineBanner()
                 }
@@ -45,6 +49,7 @@ struct GenreListContent: View {
         ],
         isFromCache: true,
         isRefreshing: false,
+        refreshErrorMessage: nil,
         onSelect: { _ in },
         onRefresh: {}
     )

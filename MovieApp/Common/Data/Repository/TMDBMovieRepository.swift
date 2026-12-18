@@ -37,10 +37,6 @@ struct TMDBMovieRepository: MovieRepository {
     }
 
     func movies(genreID: Int, page: Int, forceRefresh: Bool) async throws -> Page<Movie> {
-        if forceRefresh {
-            try? await cache.clearMoviePages(genreID: genreID)
-        }
-
         let cached = try? await cache.movies(genreID: genreID, page: page)
         let policy = CachePolicy.default
         if let cached, !forceRefresh,
@@ -58,6 +54,9 @@ struct TMDBMovieRepository: MovieRepository {
                 TMDBEndpoint.discover(genreID: genreID, page: page).endpoint
             )
             let movies = MovieMapper.map(response.results)
+            if forceRefresh && page == 1 {
+                try? await cache.clearMoviePages(genreID: genreID)
+            }
             try? await cache.saveMovies(
                 movies,
                 genreID: genreID,

@@ -177,13 +177,13 @@ Time to live values:
 - Discover movie pages: 1 hour
 - Movie details, reviews, and videos: 24 hours
 
-Pull to refresh on the movie list clears cached movie pages for that genre before fetching page 1. Cached records older than 30 days are evicted at launch. Records must outlive their TTL so stale fallback works offline.
+Pull to refresh reloads page 1 and keeps existing content visible. On movie list refresh, cached pages for that genre are replaced only after a successful fetch so a failed refresh keeps old cached data. Cached records older than 30 days are evicted at launch. Records must outlive their TTL so stale fallback works offline.
 
 Endless scrolling: when a row appears, the view calls the presenter (`MovieListPresenter.rowAppeared(_:)` / `ReviewListPresenter.rowAppeared(_:)`). The presenter asks `PaginationTracker.shouldLoadMore(after:threshold:)` (threshold 5). When a load is allowed, the presenter owns the next-page `Task` (not the view) and calls the interactor. A cancelled load (`CancellationError`, including `URLError.cancelled` mapped by `URLSessionAPIClient`) is not shown as an error; `PaginationTracker.cancelLoad()` returns the tracker to a non-failed state so a later row appearance can retry. Real failures set the retry footer and auto-load stays blocked until the user taps retry. Pull to refresh cancels the in-flight next-page task and resets the tracker.
 
 ## Networking
 
-Networking uses `URLSession` with async/await. Responses are decoded with `JSONDecoder` using snake case conversion. The TMDB bearer token is read from `Secrets.plist` at runtime.
+Networking uses `URLSession` with async/await. Responses are decoded with `JSONDecoder` using snake case conversion. The TMDB bearer token is read from `Secrets.plist` at runtime. Requests use a 15 second timeout so network failures surface quickly.
 
 ## Test coverage
 

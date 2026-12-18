@@ -5,6 +5,7 @@ struct MovieListContent: View {
     let footer: PaginationFooter
     let isFromCache: Bool
     let isRefreshing: Bool
+    let refreshErrorMessage: String?
     let onSelect: (Movie) -> Void
     let onRefresh: () async -> Void
     let onRowAppeared: (Int) -> Void
@@ -12,9 +13,6 @@ struct MovieListContent: View {
 
     var body: some View {
         List {
-            if isFromCache {
-                OfflineBanner()
-            }
 
             ForEach(movies) { movie in
                 Button {
@@ -42,10 +40,18 @@ struct MovieListContent: View {
             await onRefresh()
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if isRefreshing {
-                ProgressView()
-                    .padding(.vertical, 8)
-                    .accessibilityLabel("Refreshing movies")
+            VStack(spacing: 0) {
+                if isRefreshing {
+                    ProgressView()
+                        .padding(.vertical, 8)
+                        .accessibilityLabel("Refreshing movies")
+                }
+                if let refreshErrorMessage {
+                    RefreshErrorBanner(message: refreshErrorMessage)
+                }
+                if isFromCache {
+                    OfflineBanner()
+                }
             }
         }
     }
@@ -66,6 +72,7 @@ struct MovieListContent: View {
         footer: .end,
         isFromCache: true,
         isRefreshing: false,
+        refreshErrorMessage: nil,
         onSelect: { _ in },
         onRefresh: {},
         onRowAppeared: { _ in },

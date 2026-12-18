@@ -12,12 +12,13 @@ struct MovieListStateView: View {
         switch state {
         case .idle, .loading:
             LoadingView()
-        case let .content(movies, footer, isFromCache):
+        case let .content(movies, footer, isFromCache, refreshErrorMessage):
             MovieListContent(
                 movies: movies,
                 footer: footer,
                 isFromCache: isFromCache,
                 isRefreshing: false,
+                refreshErrorMessage: refreshErrorMessage,
                 onSelect: onSelect,
                 onRefresh: onRefresh,
                 onRowAppeared: onRowAppeared,
@@ -29,6 +30,7 @@ struct MovieListStateView: View {
                 footer: .none,
                 isFromCache: isFromCache,
                 isRefreshing: true,
+                refreshErrorMessage: nil,
                 onSelect: onSelect,
                 onRefresh: onRefresh,
                 onRowAppeared: onRowAppeared,

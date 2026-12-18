@@ -262,4 +262,25 @@ final class MovieAppUITests: XCTestCase {
         XCTAssertTrue(nextAuthor.waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["Could not load more reviews."].exists)
     }
+
+    @MainActor
+    func testMovieListPullToRefreshKeepsContentVisible() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingSlowNetwork"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        action.tap()
+
+        let firstMovie = app.staticTexts["Mad Max: Fury Road"]
+        XCTAssertTrue(firstMovie.waitForExistence(timeout: 4))
+
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 2))
+        list.swipeDown(velocity: .fast)
+
+        XCTAssertTrue(firstMovie.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["Could not load movies"].exists)
+    }
 }

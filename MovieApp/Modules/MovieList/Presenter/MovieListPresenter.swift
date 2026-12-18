@@ -11,9 +11,11 @@ final class MovieListPresenter {
     private let router: MovieListRouterProtocol
     private var tracker = PaginationTracker<Movie>()
     private var nextPageTask: Task<Void, Never>?
+    private var refreshTask: Task<Void, Never>?
     private(set) var state: MovieListViewState = .idle
     private var hasLoaded = false
     private var isFromCache = false
+    private var refreshErrorMessage: String?
 
     init(
         genreID: Int,
@@ -33,12 +35,24 @@ final class MovieListPresenter {
     }
 
     func refresh() async {
+        guard refreshTask == nil else { return }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.performRefresh()
+        }
+        refreshTask = task
+        await task.value
+        refreshTask = nil
+    }
+
+    private func performRefresh() async {
         nextPageTask?.cancel()
         nextPageTask = nil
         await loadFirstPage(forceRefresh: true, showLoading: false)
     }
 
     func rowAppeared(_ id: Int) {
+        guard refreshTask == nil else { return }
         guard tracker.shouldLoadMore(after: id) else { return }
         startNextPageLoad()
     }
@@ -66,53 +80,89 @@ final class MovieListPresenter {
         syncState()
         nextPageTask = Task { [weak self] in
             guard let self else { return }
-            await self.fetchPage(forceRefresh: false)
+            await self.fetchNextPage()
             self.nextPageTask = nil
         }
     }
 
     private func loadFirstPage(forceRefresh: Bool, showLoading: Bool) async {
-        if showLoading || tracker.items.isEmpty {
+        let previousItems = tracker.items
+        let previousCache = isFromCache
+
+        if showLoading || previousItems.isEmpty {
             state = .loading
         } else {
-            state = .refreshing(movies: tracker.items, isFromCache: isFromCache)
+            state = .refreshing(movies: previousItems, isFromCache: previousCache)
         }
 
-        tracker.reset()
-        guard tracker.begin() else { return }
-        await fetchPage(forceRefresh: forceRefresh)
+        do {
+            let result = try await interactor.movies(
+                genreID: genreID,
+                page: 1,
+                forceRefresh: forceRefresh
+            )
+            tracker.reset()
+            tracker.begin()
+            tracker.finish(result)
+            isFromCache = result.isFromCache
+            hasLoaded = true
+            refreshErrorMessage = nil
+            syncState()
+        } catch {
+            if PresentationErrorMessage.isCancellation(error) {
+                if previousItems.isEmpty {
+                    tracker.reset()
+                    state = .idle
+                } else {
+                    refreshErrorMessage = nil
+                    state = .content(
+                        movies: previousItems,
+                        footer: tracker.footer,
+                        isFromCache: previousCache,
+                        refreshErrorMessage: nil
+                    )
+                }
+                return
+            }
+
+            if previousItems.isEmpty {
+                tracker.reset()
+                state = .error(message: PresentationErrorMessage.message(for: error))
+            } else {
+                refreshErrorMessage = PresentationErrorMessage.message(for: error)
+                state = .content(
+                    movies: previousItems,
+                    footer: tracker.footer,
+                    isFromCache: previousCache,
+                    refreshErrorMessage: refreshErrorMessage
+                )
+            }
+        }
     }
 
-    private func fetchPage(forceRefresh: Bool) async {
+    private func fetchNextPage() async {
         let page = tracker.nextPage
 
         do {
             let result = try await interactor.movies(
                 genreID: genreID,
                 page: page,
-                forceRefresh: forceRefresh
+                forceRefresh: false
             )
             tracker.finish(result)
             isFromCache = result.isFromCache
             hasLoaded = true
+            refreshErrorMessage = nil
             syncState()
         } catch {
             if PresentationErrorMessage.isCancellation(error) {
                 tracker.cancelLoad()
-                if tracker.items.isEmpty {
-                    state = .idle
-                } else {
-                    syncState()
-                }
+                syncState()
                 return
             }
 
             tracker.fail()
-            if tracker.items.isEmpty {
-                state = .error(message: PresentationErrorMessage.message(for: error))
-            } else {
-                syncState()
-            }
+            syncState()
         }
     }
 
@@ -123,7 +173,8 @@ final class MovieListPresenter {
             state = .content(
                 movies: tracker.items,
                 footer: tracker.footer,
-                isFromCache: isFromCache
+                isFromCache: isFromCache,
+                refreshErrorMessage: refreshErrorMessage
             )
         }
     }

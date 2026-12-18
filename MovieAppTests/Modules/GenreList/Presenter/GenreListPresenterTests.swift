@@ -143,6 +143,51 @@ struct GenreListPresenterTests {
         #expect(router.shownRoutes.first?.genreID == 28)
         #expect(router.shownRoutes.first?.genreName == "Action")
     }
+
+    @Test
+    func refreshFailureKeepsExistingContent() async {
+        let genres = [Genre(id: 28, name: "Action")]
+        let interactor = MockInteractor(results: [
+            .success(Loaded(value: genres, isFromCache: false)),
+            .failure(NetworkError.serverError),
+        ])
+        let presenter = GenreListPresenter(interactor: interactor, router: SpyRouter())
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(presenter.state == .content(genres: genres, isFromCache: false, refreshErrorMessage: "The server is unavailable. Please try again later."))
+    }
+
+    @Test
+    func refreshMakesOneRequestAndKeepsContentVisible() async {
+        let genres = [Genre(id: 28, name: "Action")]
+        let interactor = RecordingInteractor(result: .success(Loaded(value: genres, isFromCache: false)))
+        let presenter = GenreListPresenter(interactor: interactor, router: SpyRouter())
+        interactor.presenter = presenter
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(interactor.callCount == 2)
+        #expect(interactor.observedState == .refreshing(genres: genres, isFromCache: false))
+        #expect(presenter.state == .content(genres: genres, isFromCache: false))
+    }
+
+    @Test
+    func cancelledRefreshLeavesNoError() async {
+        let genres = [Genre(id: 28, name: "Action")]
+        let interactor = MockInteractor(results: [
+            .success(Loaded(value: genres, isFromCache: false)),
+            .failure(CancellationError()),
+        ])
+        let presenter = GenreListPresenter(interactor: interactor, router: SpyRouter())
+
+        await presenter.loadIfNeeded()
+        await presenter.refresh()
+
+        #expect(presenter.state == .content(genres: genres, isFromCache: false, refreshErrorMessage: nil))
+    }
 }
 
 private final class RecordingInteractor: GenreListInteractorProtocol {
@@ -164,12 +209,19 @@ private final class RecordingInteractor: GenreListInteractorProtocol {
         observedBox.value
     }
 
+    var callCount: Int {
+        countBox.value
+    }
+
     func fetchGenres() async throws -> Loaded<[Genre]> {
         let count = countBox.value + 1
         countBox.value = count
 
         if count == 2 {
             observedBox.value = await MainActor.run { presenterBox.value?.state }
+            if let presenter = presenterBox.value {
+                await presenter.refresh()
+            }
         }
 
         guard let result = resultBox.value else {
