@@ -4,7 +4,7 @@ struct MovieListStateView: View {
     let state: MovieListViewState
     let onRetry: () async -> Void
     let onRefresh: () async -> Void
-    let onLoadNext: () async -> Void
+    let onRowAppeared: (Int) -> Void
     let onSelect: (Movie) -> Void
 
     @ViewBuilder
@@ -20,7 +20,7 @@ struct MovieListStateView: View {
                 isRefreshing: false,
                 onSelect: onSelect,
                 onRefresh: onRefresh,
-                onLoadNext: onLoadNext,
+                onRowAppeared: onRowAppeared,
                 onRetry: onRetry
             )
         case let .refreshing(movies, isFromCache):
@@ -31,7 +31,7 @@ struct MovieListStateView: View {
                 isRefreshing: true,
                 onSelect: onSelect,
                 onRefresh: onRefresh,
-                onLoadNext: onLoadNext,
+                onRowAppeared: onRowAppeared,
                 onRetry: onRetry
             )
         case let .empty(isFromCache):
@@ -61,7 +61,7 @@ struct MovieListStateView: View {
         state: .content(movies: [], footer: .none, isFromCache: false),
         onRetry: {},
         onRefresh: {},
-        onLoadNext: {},
+        onRowAppeared: { _ in },
         onSelect: { _ in }
     )
 }

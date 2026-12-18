@@ -13,7 +13,7 @@ struct MovieListView: View {
             state: presenter.state,
             onRetry: retry,
             onRefresh: refresh,
-            onLoadNext: loadNext,
+            onRowAppeared: rowAppeared,
             onSelect: select
         )
         .navigationTitle(presenter.genreName)
@@ -30,8 +30,8 @@ struct MovieListView: View {
         await presenter.refresh()
     }
 
-    private func loadNext() async {
-        await presenter.loadNextPageIfNeeded()
+    private func rowAppeared(_ id: Int) {
+        presenter.rowAppeared(id)
     }
 
     private func select(_ movie: Movie) {

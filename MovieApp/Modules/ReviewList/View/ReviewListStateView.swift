@@ -3,7 +3,7 @@ import SwiftUI
 struct ReviewListStateView: View {
     let state: ReviewListViewState
     let onRetry: () async -> Void
-    let onLoadNext: () async -> Void
+    let onRowAppeared: (String) -> Void
 
     var body: some View {
         switch state {
@@ -14,7 +14,7 @@ struct ReviewListStateView: View {
                 reviews: reviews,
                 footer: footer,
                 isFromCache: isFromCache,
-                onLoadNext: onLoadNext,
+                onRowAppeared: onRowAppeared,
                 onRetry: onRetry
             )
         case let .empty(isFromCache):
@@ -47,5 +47,5 @@ struct ReviewListStateView: View {
 }
 
 #Preview {
-    ReviewListStateView(state: .loading, onRetry: {}, onLoadNext: {})
+    ReviewListStateView(state: .loading, onRetry: {}, onRowAppeared: { _ in })
 }

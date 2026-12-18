@@ -211,6 +211,85 @@ struct MovieListPresenterTests {
     }
 
     @Test
+    func rowAppearedNearEndLoadsNextPageOnce() async {
+        let movies = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        let interactor = MockMovieListInteractor(results: [
+            .success(Page(items: movies, page: 1, totalPages: 2, isFromCache: false)),
+            .success(Page(items: [Movie(id: 11, title: "11", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+        await presenter.loadIfNeeded()
+
+        presenter.rowAppeared(1)
+        presenter.rowAppeared(10)
+        await presenter.loadNextPageIfNeeded()
+
+        #expect(await interactor.callCount() == 2)
+        if case let .content(items, footer, _) = presenter.state {
+            #expect(items.count == 11)
+            #expect(footer == .end)
+        } else {
+            #expect(Bool(false))
+        }
+    }
+
+    @Test
+    func cancelledLoadDoesNotShowRetryAndCanLoadAgain() async {
+        let movies = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        let interactor = MockMovieListInteractor(results: [
+            .success(Page(items: movies, page: 1, totalPages: 2, isFromCache: false)),
+            .failure(CancellationError()),
+            .success(Page(items: [Movie(id: 11, title: "11", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+        await presenter.loadIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+
+        if case let .content(items, footer, _) = presenter.state {
+            #expect(items.count == 10)
+            #expect(footer == .none)
+        } else {
+            #expect(Bool(false))
+        }
+
+        presenter.rowAppeared(10)
+        await presenter.loadNextPageIfNeeded()
+
+        if case let .content(items, footer, _) = presenter.state {
+            #expect(items.count == 11)
+            #expect(footer == .end)
+        } else {
+            #expect(Bool(false))
+        }
+    }
+
+    @Test
+    func realFailureBlocksAutoLoadUntilRetry() async {
+        let movies = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        let interactor = MockMovieListInteractor(results: [
+            .success(Page(items: movies, page: 1, totalPages: 2, isFromCache: false)),
+            .failure(NetworkError.serverError),
+            .success(Page(items: [Movie(id: 11, title: "11", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+        await presenter.loadIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+
+        let callsAfterFailure = await interactor.callCount()
+        presenter.rowAppeared(10)
+        #expect(await interactor.callCount() == callsAfterFailure)
+
+        await presenter.retry()
+        #expect(await interactor.callCount() == callsAfterFailure + 1)
+    }
+
+    @Test
     func selectingMoviePushesDetailRoute() async {
         let router = SpyMovieListRouter()
         let interactor = MockMovieListInteractor(results: [

@@ -142,4 +142,36 @@ struct ReviewListPresenterTests {
 
         #expect(presenter.state == .idle)
     }
+
+    @Test
+    func rowAppearedLoadsNextPageAndCancelledLoadCanRecover() async {
+        let reviews = (1...10).map {
+            Review(id: "\($0)", author: "A\($0)", content: "C\($0)", avatarURL: nil, createdAt: "2020-01-01")
+        }
+        let page2 = Review(id: "11", author: "A11", content: "C11", avatarURL: nil, createdAt: "2020-01-02")
+        let interactor = MockReviewListInteractor(results: [
+            .success(Page(items: reviews, page: 1, totalPages: 2, isFromCache: false)),
+            .failure(CancellationError()),
+            .success(Page(items: [page2], page: 2, totalPages: 2, isFromCache: false)),
+        ])
+        let presenter = ReviewListPresenter(movieID: 76341, interactor: interactor, router: SpyReviewListRouter())
+        await presenter.loadIfNeeded()
+        await presenter.loadNextPageIfNeeded()
+
+        if case let .content(items, footer, _) = presenter.state {
+            #expect(items.count == 10)
+            #expect(footer == .none)
+        } else {
+            #expect(Bool(false))
+        }
+
+        presenter.rowAppeared("10")
+        await presenter.loadNextPageIfNeeded()
+        if case let .content(items, footer, _) = presenter.state {
+            #expect(items.count == 11)
+            #expect(footer == .end)
+        } else {
+            #expect(Bool(false))
+        }
+    }
 }

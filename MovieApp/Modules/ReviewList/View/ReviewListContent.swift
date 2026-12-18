@@ -4,7 +4,7 @@ struct ReviewListContent: View {
     let reviews: [Review]
     let footer: PaginationFooter
     let isFromCache: Bool
-    let onLoadNext: () async -> Void
+    let onRowAppeared: (String) -> Void
     let onRetry: () async -> Void
 
     var body: some View {
@@ -18,13 +18,11 @@ struct ReviewListContent: View {
             ForEach(reviews) { review in
                 ReviewRowView(review: review)
                     .onAppear {
-                        if review.id == reviews.last?.id {
-                            Task { await onLoadNext() }
-                        }
+                        onRowAppeared(review.id)
                     }
             }
 
-            ReviewListFooterView(footer: footer, onLoadNext: onLoadNext, onRetry: onRetry)
+            ReviewListFooterView(footer: footer, onRetry: onRetry)
                 .listRowSeparator(.hidden)
         }
         .listStyle(.plain)
@@ -44,7 +42,7 @@ struct ReviewListContent: View {
         ],
         footer: .none,
         isFromCache: false,
-        onLoadNext: {},
+        onRowAppeared: { _ in },
         onRetry: {}
     )
 }

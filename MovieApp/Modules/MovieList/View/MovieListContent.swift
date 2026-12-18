@@ -7,7 +7,7 @@ struct MovieListContent: View {
     let isRefreshing: Bool
     let onSelect: (Movie) -> Void
     let onRefresh: () async -> Void
-    let onLoadNext: () async -> Void
+    let onRowAppeared: (Int) -> Void
     let onRetry: () async -> Void
 
     var body: some View {
@@ -25,13 +25,12 @@ struct MovieListContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(movie.title)
                 .accessibilityHint("Shows movie details")
+                .onAppear {
+                    onRowAppeared(movie.id)
+                }
             }
 
-            MovieListFooterView(
-                footer: footer,
-                onLoadNext: onLoadNext,
-                onRetry: onRetry
-            )
+            MovieListFooterView(footer: footer, onRetry: onRetry)
         }
         .listStyle(.plain)
         .refreshable {
@@ -64,7 +63,7 @@ struct MovieListContent: View {
         isRefreshing: false,
         onSelect: { _ in },
         onRefresh: {},
-        onLoadNext: {},
+        onRowAppeared: { _ in },
         onRetry: {}
     )
 }

@@ -2,17 +2,12 @@ import SwiftUI
 
 struct ReviewListFooterView: View {
     let footer: PaginationFooter
-    let onLoadNext: () async -> Void
     let onRetry: () async -> Void
 
     var body: some View {
         switch footer {
         case .none:
-            Color.clear
-                .frame(height: 1)
-                .task {
-                    await onLoadNext()
-                }
+            EmptyView()
         case .loading:
             HStack(spacing: 8) {
                 ProgressView()
@@ -42,5 +37,5 @@ struct ReviewListFooterView: View {
 }
 
 #Preview {
-    ReviewListFooterView(footer: .loading, onLoadNext: {}, onRetry: {})
+    ReviewListFooterView(footer: .loading, onRetry: {})
 }

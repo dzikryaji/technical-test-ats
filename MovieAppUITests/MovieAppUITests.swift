@@ -225,4 +225,41 @@ final class MovieAppUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Open in YouTube"].waitForExistence(timeout: 4))
     }
+
+    @MainActor
+    func testMovieListLoadsNextPageWithoutRetryOnSlowNetwork() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingSlowNetwork"]
+        app.launch()
+
+        let action = app.buttons["Action"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        action.tap()
+
+        let firstMovie = app.staticTexts["Mad Max: Fury Road"]
+        XCTAssertTrue(firstMovie.waitForExistence(timeout: 4))
+
+        let nextPageMovie = app.staticTexts["The Matrix"]
+        if !nextPageMovie.exists {
+            app.swipeUp()
+        }
+
+        XCTAssertTrue(nextPageMovie.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["Could not load more movies."].exists)
+    }
+
+    @MainActor
+    func testReviewListLoadsNextPageWithoutRetryOnSlowNetwork() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingSlowNetwork", "-UITestingOpenReviews"]
+        app.launch()
+
+        let nextAuthor = app.staticTexts["Second"]
+        if !nextAuthor.waitForExistence(timeout: 2) {
+            app.swipeUp()
+        }
+
+        XCTAssertTrue(nextAuthor.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["Could not load more reviews."].exists)
+    }
 }

@@ -34,8 +34,9 @@ final class AppDependencies {
         let isMovieDetailFailure = arguments.contains("-UITestingMovieDetailFailure")
         let isReviewListFailure = arguments.contains("-UITestingReviewListFailure")
         let isTrailerMissing = arguments.contains("-UITestingTrailerMissing")
+        let isSlowNetwork = arguments.contains("-UITestingSlowNetwork")
         let isTesting = isUITesting || isUITestingOffline || isSuccessThenFailure
-            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing
+            || isFailureThenSuccess || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing || isSlowNetwork
 
         do {
             let container = try Self.makeContainer(inMemory: isTesting)
@@ -56,7 +57,8 @@ final class AppDependencies {
                 isMovieListFailFirst: isMovieListFailFirst,
                 isMovieDetailFailure: isMovieDetailFailure,
                 isReviewListFailure: isReviewListFailure,
-                isTrailerMissing: isTrailerMissing
+                isTrailerMissing: isTrailerMissing,
+                isSlowNetwork: isSlowNetwork
             )
             repository = TMDBMovieRepository(apiClient: apiClient, cache: cache)
             configurationMessage = nil
@@ -75,10 +77,11 @@ final class AppDependencies {
         isMovieListFailFirst: Bool,
         isMovieDetailFailure: Bool,
         isReviewListFailure: Bool,
-        isTrailerMissing: Bool
+        isTrailerMissing: Bool,
+        isSlowNetwork: Bool
     ) throws -> APIClient {
         if isUITesting || isUITestingOffline || isSuccessThenFailure || isFailureThenSuccess
-            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing {
+            || isMovieListFailure || isMovieListFailFirst || isMovieDetailFailure || isReviewListFailure || isTrailerMissing || isSlowNetwork {
 #if DEBUG
             let mode: StubAPIClient.Mode
             if isUITestingOffline {
@@ -100,7 +103,7 @@ final class AppDependencies {
             } else {
                 mode = .online
             }
-            return StubAPIClient(mode: mode)
+            return StubAPIClient(mode: mode, delayNanoseconds: isSlowNetwork ? 500_000_000 : 0)
 #else
             throw AppConfigurationError.testingUnavailable
 #endif

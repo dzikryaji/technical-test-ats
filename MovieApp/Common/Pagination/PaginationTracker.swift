@@ -18,6 +18,8 @@ where Item.ID: Sendable {
     private var hasLoaded = false
     private var lastFailed = false
 
+    static var loadMoreThreshold: Int { 5 }
+
     init(pageCap: Int = 500) {
         self.pageCap = pageCap
     }
@@ -31,6 +33,13 @@ where Item.ID: Sendable {
         if lastFailed { return .retry }
         if isFinished { return .end }
         return .none
+    }
+
+    func shouldLoadMore(after id: Item.ID, threshold: Int = Self.loadMoreThreshold) -> Bool {
+        guard !isLoading, !isFinished, !lastFailed else { return false }
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        let triggerIndex = max(items.count - threshold, 0)
+        return index >= triggerIndex
     }
 
     mutating func begin() -> Bool {
@@ -53,6 +62,10 @@ where Item.ID: Sendable {
     mutating func fail() {
         isLoading = false
         lastFailed = true
+    }
+
+    mutating func cancelLoad() {
+        isLoading = false
     }
 
     mutating func reset() {

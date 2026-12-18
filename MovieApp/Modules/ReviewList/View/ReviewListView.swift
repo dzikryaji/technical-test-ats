@@ -12,7 +12,7 @@ struct ReviewListView: View {
         ReviewListStateView(
             state: presenter.state,
             onRetry: retry,
-            onLoadNext: loadNext
+            onRowAppeared: rowAppeared
         )
         .navigationTitle("Reviews")
         .task {
@@ -24,8 +24,8 @@ struct ReviewListView: View {
         await presenter.retry()
     }
 
-    private func loadNext() async {
-        await presenter.loadNextPageIfNeeded()
+    private func rowAppeared(_ id: String) {
+        presenter.rowAppeared(id)
     }
 }
 

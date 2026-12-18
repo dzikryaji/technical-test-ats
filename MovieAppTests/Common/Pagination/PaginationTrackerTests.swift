@@ -119,4 +119,90 @@ struct PaginationTrackerTests {
         #expect(!tracker.isLoading)
         #expect(tracker.footer == .none)
     }
+
+    @Test
+    func shouldLoadMoreIsTrueInsideThreshold() {
+        var tracker = PaginationTracker<Movie>()
+        let items = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        _ = tracker.begin()
+        tracker.finish(Page(items: items, page: 1, totalPages: 2, isFromCache: false))
+
+        #expect(tracker.shouldLoadMore(after: 6) == true)
+        #expect(tracker.shouldLoadMore(after: 10) == true)
+    }
+
+    @Test
+    func shouldLoadMoreIsFalseOutsideThreshold() {
+        var tracker = PaginationTracker<Movie>()
+        let items = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        _ = tracker.begin()
+        tracker.finish(Page(items: items, page: 1, totalPages: 2, isFromCache: false))
+
+        #expect(tracker.shouldLoadMore(after: 1) == false)
+        #expect(tracker.shouldLoadMore(after: 5) == false)
+    }
+
+    @Test
+    func shouldLoadMoreIsFalseWhileLoading() {
+        var tracker = PaginationTracker<Movie>()
+        let items = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        _ = tracker.begin()
+        tracker.finish(Page(items: items, page: 1, totalPages: 2, isFromCache: false))
+        _ = tracker.begin()
+
+        #expect(tracker.shouldLoadMore(after: 10) == false)
+    }
+
+    @Test
+    func shouldLoadMoreIsFalseWhenFinished() {
+        var tracker = PaginationTracker<Movie>()
+        _ = tracker.begin()
+        tracker.finish(Page(items: [first], page: 1, totalPages: 1, isFromCache: false))
+
+        #expect(tracker.shouldLoadMore(after: 1) == false)
+    }
+
+    @Test
+    func shouldLoadMoreIsFalseAfterFailureUntilReset() {
+        var tracker = PaginationTracker<Movie>()
+        let items = (1...10).map {
+            Movie(id: $0, title: "\($0)", posterPath: nil, releaseDate: "2020-01-01", voteAverage: 7, overview: "")
+        }
+        _ = tracker.begin()
+        tracker.finish(Page(items: items, page: 1, totalPages: 2, isFromCache: false))
+        _ = tracker.begin()
+        tracker.fail()
+
+        #expect(tracker.footer == .retry)
+        #expect(tracker.shouldLoadMore(after: 10) == false)
+    }
+
+    @Test
+    func shouldLoadMoreWorksForShortList() {
+        var tracker = PaginationTracker<Movie>()
+        _ = tracker.begin()
+        tracker.finish(Page(items: [first, second], page: 1, totalPages: 2, isFromCache: false))
+
+        #expect(tracker.shouldLoadMore(after: 1) == true)
+        #expect(tracker.shouldLoadMore(after: 2) == true)
+    }
+
+    @Test
+    func cancelLoadClearsLoadingWithoutFailure() {
+        var tracker = PaginationTracker<Movie>()
+        _ = tracker.begin()
+        tracker.finish(Page(items: [first], page: 1, totalPages: 2, isFromCache: false))
+        _ = tracker.begin()
+        tracker.cancelLoad()
+
+        #expect(tracker.isLoading == false)
+        #expect(tracker.footer == .none)
+        #expect(tracker.nextPage == 2)
+    }
 }

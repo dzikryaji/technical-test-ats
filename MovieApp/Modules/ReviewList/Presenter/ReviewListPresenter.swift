@@ -9,6 +9,7 @@ final class ReviewListPresenter {
     private let interactor: ReviewListInteractorProtocol
     private let router: ReviewListRouterProtocol
     private var tracker = PaginationTracker<Review>()
+    private var nextPageTask: Task<Void, Never>?
     private(set) var state: ReviewListViewState = .idle
     private var hasLoaded = false
     private var isFromCache = false
@@ -24,17 +25,32 @@ final class ReviewListPresenter {
         await loadFirstPage()
     }
 
+    func rowAppeared(_ id: String) {
+        guard tracker.shouldLoadMore(after: id) else { return }
+        startNextPageLoad()
+    }
+
     func loadNextPageIfNeeded() async {
-        guard tracker.begin() else { return }
-        syncState()
-        await fetchPage()
+        startNextPageLoad()
+        await nextPageTask?.value
     }
 
     func retry() async {
         if tracker.items.isEmpty {
             await loadFirstPage()
         } else {
-            await loadNextPageIfNeeded()
+            startNextPageLoad()
+            await nextPageTask?.value
+        }
+    }
+
+    private func startNextPageLoad() {
+        guard tracker.begin() else { return }
+        syncState()
+        nextPageTask = Task { [weak self] in
+            guard let self else { return }
+            await self.fetchPage()
+            self.nextPageTask = nil
         }
     }
 
@@ -58,8 +74,8 @@ final class ReviewListPresenter {
             hasLoaded = true
             syncState()
         } catch {
-            tracker.fail()
             if PresentationErrorMessage.isCancellation(error) {
+                tracker.cancelLoad()
                 if tracker.items.isEmpty {
                     state = .idle
                 } else {
@@ -68,6 +84,7 @@ final class ReviewListPresenter {
                 return
             }
 
+            tracker.fail()
             if tracker.items.isEmpty {
                 state = .error(message: PresentationErrorMessage.message(for: error))
             } else {

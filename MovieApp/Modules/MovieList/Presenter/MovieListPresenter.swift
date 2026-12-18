@@ -10,6 +10,7 @@ final class MovieListPresenter {
     private let interactor: MovieListInteractorProtocol
     private let router: MovieListRouterProtocol
     private var tracker = PaginationTracker<Movie>()
+    private var nextPageTask: Task<Void, Never>?
     private(set) var state: MovieListViewState = .idle
     private var hasLoaded = false
     private var isFromCache = false
@@ -32,25 +33,42 @@ final class MovieListPresenter {
     }
 
     func refresh() async {
+        nextPageTask?.cancel()
+        nextPageTask = nil
         await loadFirstPage(forceRefresh: true, showLoading: false)
     }
 
+    func rowAppeared(_ id: Int) {
+        guard tracker.shouldLoadMore(after: id) else { return }
+        startNextPageLoad()
+    }
+
     func loadNextPageIfNeeded() async {
-        guard tracker.begin() else { return }
-        syncState()
-        await fetchPage(forceRefresh: false)
+        startNextPageLoad()
+        await nextPageTask?.value
     }
 
     func retry() async {
         if tracker.items.isEmpty {
             await loadFirstPage(forceRefresh: false, showLoading: true)
         } else {
-            await loadNextPageIfNeeded()
+            startNextPageLoad()
+            await nextPageTask?.value
         }
     }
 
     func select(_ movie: Movie) {
         router.showMovieDetail(movieID: movie.id)
+    }
+
+    private func startNextPageLoad() {
+        guard tracker.begin() else { return }
+        syncState()
+        nextPageTask = Task { [weak self] in
+            guard let self else { return }
+            await self.fetchPage(forceRefresh: false)
+            self.nextPageTask = nil
+        }
     }
 
     private func loadFirstPage(forceRefresh: Bool, showLoading: Bool) async {
@@ -79,8 +97,8 @@ final class MovieListPresenter {
             hasLoaded = true
             syncState()
         } catch {
-            tracker.fail()
             if PresentationErrorMessage.isCancellation(error) {
+                tracker.cancelLoad()
                 if tracker.items.isEmpty {
                     state = .idle
                 } else {
@@ -89,6 +107,7 @@ final class MovieListPresenter {
                 return
             }
 
+            tracker.fail()
             if tracker.items.isEmpty {
                 state = .error(message: PresentationErrorMessage.message(for: error))
             } else {
