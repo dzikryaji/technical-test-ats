@@ -102,7 +102,11 @@ final class MovieListPresenter {
                 forceRefresh: forceRefresh
             )
             tracker.reset()
-            tracker.begin()
+            // begin() only fails when loading/finished; reset() clears both.
+            guard tracker.begin() else {
+                assertionFailure("Fresh tracker must accept begin()")
+                return
+            }
             tracker.finish(result)
             isFromCache = result.isFromCache
             hasLoaded = true

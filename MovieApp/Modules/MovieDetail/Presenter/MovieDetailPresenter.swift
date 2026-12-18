@@ -13,7 +13,7 @@ final class MovieDetailPresenter {
 
     var title: String {
         if case let .content(detail, _, _, _, _) = state { return detail.title }
-        return "Movie"
+        return ""
     }
 
     init(

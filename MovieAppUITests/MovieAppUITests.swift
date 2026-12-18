@@ -283,4 +283,14 @@ final class MovieAppUITests: XCTestCase {
         XCTAssertTrue(firstMovie.waitForExistence(timeout: 4))
         XCTAssertFalse(app.staticTexts["Could not load movies"].exists)
     }
+
+    @MainActor
+    func testMovieDetailShowsRealTitleWithoutPlaceholder() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestingOpenDetail", "-UITestingSlowNetwork"]
+        app.launch()
+
+        XCTAssertFalse(app.navigationBars["Movie"].exists)
+        XCTAssertTrue(app.navigationBars["Mad Max: Fury Road"].waitForExistence(timeout: 4))
+    }
 }

@@ -16,6 +16,7 @@ struct MovieDetailView: View {
             onPlayTrailer: playTrailer
         )
         .navigationTitle(presenter.title)
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             await presenter.loadIfNeeded()
         }
@@ -43,6 +44,5 @@ struct MovieDetailView: View {
                 router: PreviewMovieDetailRouter()
             )
         )
-        .navigationTitle("Movie")
     }
 }

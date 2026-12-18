@@ -11,6 +11,7 @@ MovieApp is a native iOS app that browses movies from The Movie Database (TMDB).
 - Watch an official YouTube trailer from the movie detail screen.
 - Show cached content with an offline banner when the network is unavailable.
 - Show clear loading, empty, error, and retry states.
+- Show no navigation title until the real movie title is available.
 
 ## Requirements
 
@@ -142,7 +143,7 @@ Why VIPER fits here and what it costs:
 |---|---|---|
 | List official movie genres | `GenreListView` | `GenreListPresenterTests`, `MovieRepositoryTests`, `GenreMapperTests`, `SwiftDataMovieCacheTests`, `testGenreListShowsGenres`, `testGenreListShowsErrorAndRetries`, `testOfflineGenreListShowsBanner` |
 | List discover movies by selected genre | `MovieListView` from genre tap | `MovieListPresenterTests`, `MovieRepositoryMoviesTests`, `PaginationTrackerTests`, `testTappingGenreShowsMovieList`, `testMovieListRetryShowsMovies`, `testOfflineMovieListShowsBanner` |
-| Show primary movie information | `MovieDetailView` from movie tap | `MovieDetailPresenterTests`, `MovieRepositoryDetailTests`, `MovieDetailMapperTests`, `SwiftDataMovieCacheDetailTests`, `testTappingMovieShowsDetail`, `testMovieDetailShowsErrorWhenRequestFails` |
+| Show primary movie information | `MovieDetailView` from movie tap | `MovieDetailPresenterTests`, `MovieRepositoryDetailTests`, `MovieDetailMapperTests`, `SwiftDataMovieCacheDetailTests`, `testTappingMovieShowsDetail`, `testMovieDetailShowsRealTitleWithoutPlaceholder`, `testMovieDetailShowsErrorWhenRequestFails` |
 | Show user reviews for a movie | `ReviewListView` from detail | `ReviewListPresenterTests`, `MovieRepositoryReviewsTests`, `ReviewMapperTests`, `SwiftDataMovieCacheReviewsTests`, `testMovieDetailShowsReviews`, `testReviewListShowsErrorWhenRequestFails` |
 | Show movie trailer | Trailer sheet from detail | `TrailerPlayerInteractorTests`, `TrailerPlayerPresenterTests`, `MovieRepositoryVideosTests`, `SwiftDataMovieCacheVideosTests`, `testMovieDetailOpensTrailer`, `testMovieDetailHidesTrailerButtonWhenMissing` |
 | Endless scrolling for movie list and reviews | `MovieListView`, `ReviewListView` | `PaginationTrackerTests`, `MovieListPresenterTests`, `ReviewListPresenterTests`, `testMovieListRetryShowsMovies`, `testMovieDetailShowsReviews` |

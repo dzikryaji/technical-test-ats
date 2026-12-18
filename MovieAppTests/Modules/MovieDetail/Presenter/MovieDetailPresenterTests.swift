@@ -25,7 +25,7 @@ struct MovieDetailPresenterTests {
         let presenter = makePresenter(interactor: interactor)
 
         #expect(presenter.state == .idle)
-        #expect(presenter.title == "Movie")
+        #expect(presenter.title == "")
 
         await presenter.loadIfNeeded()
         await presenter.loadIfNeeded()
@@ -41,6 +41,26 @@ struct MovieDetailPresenterTests {
         )
         #expect(presenter.title == "Mad Max: Fury Road")
         #expect(await interactor.callCount() == 1)
+    }
+
+    @Test
+    func titleMatchesContentAcrossCacheNetworkAndErrorStates() async {
+        let cached = Loaded(value: detail, isFromCache: true)
+        let network = Loaded(value: detail, isFromCache: false)
+        let interactor = MockMovieDetailInteractor(results: [
+            .success(cached),
+            .failure(NetworkError.serverError),
+            .success(network),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+
+        #expect(presenter.title == "")
+        await presenter.loadIfNeeded()
+        #expect(presenter.title == "Mad Max: Fury Road")
+        await presenter.retry()
+        #expect(presenter.title == "")
+        await presenter.retry()
+        #expect(presenter.title == "Mad Max: Fury Road")
     }
 
     @Test
@@ -73,6 +93,41 @@ struct MovieDetailPresenterTests {
                 trailer: nil
             )
         )
+    }
+
+    @Test
+    func titleIsEmptyWhileLoading() async {
+        let presenterBox = LockedBox<MovieDetailPresenter?>(nil)
+        let observed = LockedBox<String?>(nil)
+        let interactor = CallbackMovieDetailInteractor(
+            result: Loaded(value: detail, isFromCache: false),
+            onDetail: { @MainActor in
+                guard let presenter = presenterBox.value else { return }
+                observed.value = presenter.title
+            }
+        )
+        let presenter = makePresenter(interactor: interactor)
+        presenterBox.value = presenter
+
+        #expect(presenter.title == "")
+        await presenter.loadIfNeeded()
+
+        #expect(observed.value == "")
+        #expect(presenter.state == .content(detail: detail, year: "2015", runtime: "2h", isFromCache: false, trailer: nil))
+        #expect(presenter.title == "Mad Max: Fury Road")
+    }
+
+    @Test
+    func titleIsEmptyInErrorState() async {
+        let interactor = MockMovieDetailInteractor(results: [
+            .failure(NetworkError.serverError),
+        ])
+        let presenter = makePresenter(interactor: interactor)
+
+        await presenter.loadIfNeeded()
+
+        #expect(presenter.state == .error(message: "The server is unavailable. Please try again later."))
+        #expect(presenter.title == "")
     }
 
     @Test
@@ -139,6 +194,26 @@ struct MovieDetailPresenterTests {
     }
 
     @Test
+    func routesToReviewsAndTrailerFromPresenterState() async {
+        let trailer = TrailerSheetItem(id: "v1", name: "Official Trailer", key: "abc123")
+        let interactor = MockMovieDetailInteractor(
+            results: [.success(Loaded(value: detail, isFromCache: false))],
+            trailerResults: [.success(Loaded(value: Video(id: "v1", name: "Official Trailer", key: "abc123", site: "YouTube", type: "Trailer", official: true), isFromCache: false))]
+        )
+        let router = SpyMovieDetailRouter()
+        let presenter = MovieDetailPresenter(movieID: detail.id, interactor: interactor, router: router)
+
+        presenter.showReviews()
+        presenter.playTrailer()
+        #expect(router.shownReviewMovieIDs == [detail.id])
+        #expect(router.shownTrailers.isEmpty)
+
+        await presenter.loadIfNeeded()
+        presenter.playTrailer()
+        #expect(router.shownTrailers == [trailer])
+    }
+
+    @Test
     func detailLoadsWhenTrailerRequestFails() async {
         let interactor = MockMovieDetailInteractor(
             results: [.success(Loaded(value: detail, isFromCache: false))],
@@ -165,5 +240,24 @@ struct MovieDetailPresenterTests {
             interactor: interactor,
             router: SpyMovieDetailRouter()
         )
+    }
+}
+
+private actor CallbackMovieDetailInteractor: MovieDetailInteractorProtocol {
+    let result: Loaded<MovieDetail>
+    private let onDetail: @MainActor @Sendable () -> Void
+
+    init(result: Loaded<MovieDetail>, onDetail: @escaping @MainActor @Sendable () -> Void) {
+        self.result = result
+        self.onDetail = onDetail
+    }
+
+    func detail(id: Int) async throws -> Loaded<MovieDetail> {
+        await onDetail()
+        return result
+    }
+
+    func trailer(movieID: Int) async throws -> Loaded<Video?> {
+        Loaded(value: nil, isFromCache: false)
     }
 }
